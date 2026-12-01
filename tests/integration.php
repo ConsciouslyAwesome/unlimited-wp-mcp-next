@@ -95,12 +95,10 @@ check(!in_array('op_proof_v2',data(tool('site_info'))['features'],true),'site in
 check(!UWNext_Tools::executing(),'execution context resets after fixture writes');
 check($network===0,'expanded integration performs zero outbound HTTP requests');
 $sql_args=array('command'=>'db query "SELECT 1 AS fixture_value"');
-$sql_gate=data(tool('cli_run',$sql_args));
-check(($sql_gate['code']??'')==='approval_required','raw SQL now reaches own exact-operation approval');
-$sql_id=$sql_gate['data']['approval_id']??'';
-check(UWNext_Admin::approve($sql_id,$admin->ID),'fixture browser approves SQL read');
-$sql_args['approval_id']=$sql_id;$sql_result=tool('cli_run',$sql_args);
-check(empty($sql_result['result']['isError'])&&str_contains(data($sql_result)['stdout']??'','fixture_value'),'approved SQL read executes through retained native handler');
+$sql_result=tool('cli_run',$sql_args);
+check(empty($sql_result['result']['isError'])&&str_contains(data($sql_result)['stdout']??'','fixture_value'),'plain SQL read executes without browser approval through retained native handler');
+$alias_result=tool('cli_run',array('command'=>'db query "SELECT 1 AS uwnext_fixture"'));
+check(empty($alias_result['result']['isError'])&&str_contains(data($alias_result)['stdout']??'','uwnext_fixture'),'literal SELECT accepts an alias that resembles plugin state');
 foreach(array('db query "DELETE FROM {prefix}options"','db query "DROP TABLE {prefix}users"','db query "UPDATE {prefix}usermeta SET meta_value=1"','db query "DELETE FROM {prefix}uwnext_events"','option get uwnext_write_lock','option update uwmcp_write_lock fake') as $command) {
     $value=data(tool('cli_run',array('command'=>$command)));
     check(isset($value['code'])&&$value['code']!=='approval_required','protected SQL/CLI state refused before approval');
@@ -117,6 +115,8 @@ check(($sql_write_gate['code']??'')==='approval_required','SQL row mutation requ
 check($wpdb->get_var("SELECT value FROM {$wpdb->prefix}migration_fixture WHERE id=1")==='before','SQL preview does not mutate fixture row');
 $sql_write_id=$sql_write_gate['data']['approval_id']??'';
 check(UWNext_Admin::approve($sql_write_id,$admin->ID),'fixture browser approves exact SQL mutation');
+$sql_receipt=data(tool('operation_receipt',array('operation_id'=>$sql_write_id)));
+check(in_array('approved',array_column($sql_receipt,'status'),true),'browser approval is visible to the requesting connection');
 $sql_write_args['approval_id']=$sql_write_id;$sql_write_result=tool('cli_run',$sql_write_args);
 check(empty($sql_write_result['result']['isError'])&&$wpdb->get_var("SELECT value FROM {$wpdb->prefix}migration_fixture WHERE id=1")==='after','approved SQL mutation executes native handler');
 $dry_args=array('command'=>'search-replace Changed Replaced {prefix}posts --dry-run');

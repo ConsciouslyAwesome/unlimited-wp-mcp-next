@@ -57,9 +57,9 @@ PRIMARY KEY  (id)
         return $value;
     }
     public static function digest($tool,$args) { return hash('sha256',wp_json_encode(self::canonical(array('site'=>site_url(),'tool'=>$tool,'args'=>$args)))); }
-    public static function log($operation,$status,$op='') {
+    public static function log($operation,$status,$op='',$connection=null) {
         global $wpdb;
-        return false!==$wpdb->insert($wpdb->prefix.'uwnext_events',array('created'=>time(),'user_id'=>get_current_user_id(),'connection'=>substr(UWNext_Auth::$connection,0,100),'operation'=>substr($operation,0,100),'op_id'=>substr($op,0,64),'status'=>substr($status,0,40)));
+        return false!==$wpdb->insert($wpdb->prefix.'uwnext_events',array('created'=>time(),'user_id'=>get_current_user_id(),'connection'=>substr($connection??UWNext_Auth::$connection,0,100),'operation'=>substr($operation,0,100),'op_id'=>substr($op,0,64),'status'=>substr($status,0,40)));
     }
     public static function recent($limit=50) {
         global $wpdb; return $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}uwnext_events ORDER BY id DESC LIMIT %d",min(200,max(1,$limit))),ARRAY_A);

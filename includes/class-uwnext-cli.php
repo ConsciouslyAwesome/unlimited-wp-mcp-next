@@ -43,7 +43,7 @@ class UWNext_CLI {
         $command=preg_replace('/^wp\s+/', '', trim($command));
         if(null!==$this->find_unquoted_shell_char($command,str_starts_with($command,'db query'))) { return new WP_Error('shell_chars','Disallowed command characters.'); }
         // Plugin security state and upstream credentials are inaccessible through generic CLI.
-        if(preg_match('/(?:uwnext|uwmcp|wpvibe)[_\\-]|vibe-ai|unlimited-wp-mcp/i',$command)) { return new WP_Error('protected_state','Plugin security state and self-management are protected.'); }
+        if(preg_match('/(?:uwnext|uwmcp|wpvibe)[_\\-]|vibe-ai|unlimited-wp-mcp/i',$command) && !$this->is_literal_select_with_alias($command)) { return new WP_Error('protected_state','Plugin security state and self-management are protected.'); }
         $this->db_query_glued_limit=null;
         $this->db_query_raw=str_starts_with($command,'db query') ? $this->db_query_raw_statement(substr($command,8)) : null;
         $tokens=$this->tokenize($command);$resolved=$this->resolve_command($tokens);
@@ -57,6 +57,19 @@ class UWNext_CLI {
         return $preview;
     }
 
+    /** A table-free literal SELECT cannot reference protected state through its alias. */
+    private function is_literal_select_with_alias($command) {
+        if(!preg_match('/^db query\s+/', $command, $prefix)) { return false; }
+        $sql=$this->db_query_strict_statement(substr($command,strlen($prefix[0])));
+        return (bool) preg_match('/^SELECT\s+[0-9]+\s+AS\s+(?:[A-Z_][A-Z0-9_]*|`[A-Z_][A-Z0-9_-]*`)\s*;?$/iD',$sql);
+    }
+
+    /** Only release reads that the native handler can safely run without approval. */
+    public function uwnext_is_read_query($preview) {
+        $sql=$this->db_query_raw;
+        return $preview===null && is_string($sql) && !$this->sql_has_second_statement($sql)
+            && $this->sql_verdict($sql)[0]==='read' && $this->sql_legacy_read($sql);
+    }
 
 	use UWNext_CLI_Parse;
 	use UWNext_CLI_Helpers;

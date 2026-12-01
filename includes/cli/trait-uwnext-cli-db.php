@@ -457,7 +457,22 @@ trait UWNext_CLI_Db {
 			}
 		} else {
 			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$affected = $wpdb->query( $sql ); // nosemgrep: direct-db-query
+			if ( $this->wpdb_is_core() ) {
+				$this->db_query_hold_reconnect();
+				try {
+					$affected = $wpdb->query( $sql ); // nosemgrep: direct-db-query
+					if ( false === $affected && ! $this->db_query_connected() ) {
+						return new WP_Error(
+							'sql_outcome_uncertain',
+							__( 'The database connection was lost while executing this approved statement. Inspect the affected rows before making any further change.', 'unlimited-wp-mcp-next' )
+						);
+					}
+				} finally {
+					$this->db_query_restore_reconnect();
+				}
+			} else {
+				$affected = $wpdb->query( $sql ); // nosemgrep: direct-db-query
+			}
 			if ( false === $affected || $wpdb->last_error ) {
 				/* translators: %s: SQL error message */
 				return $this->error_result( sprintf( __( 'SQL error: %s', 'unlimited-wp-mcp-next' ), $wpdb->last_error ) ) + array( 'tier' => 'write' );

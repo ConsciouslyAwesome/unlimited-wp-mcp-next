@@ -43,7 +43,7 @@ final class UWNext_Tools {
                 }
                 if(!$read) { $props['approval_id']=array('type'=>'string','pattern'=>'^[a-f0-9]{48}$','description'=>'One-use local browser approval returned by a prior call with these exact arguments.'); }
                 $label=ucwords(str_replace('_',' ',$name));
-                $descriptions=array('cli_run'=>'Run an allowlisted WordPress administrative command using native PHP, not a shell. Supports posts, comments, users, roles, plugins, themes, options, transients, database and core. Commands normally require browser approval; destructive commands include a fresh state preview.','site_info'=>'Read site, theme, plugin and authenticated WordPress user information.','file_read'=>'Read a bounded theme or wp-content text file. Private/configuration files and sandbox escapes are denied.','file_write'=>'Write a draft theme file with PHP syntax checks and optional source-hash concurrency protection.','content_edit'=>'Replace exact text in an authorized post, meta value or allowed option.','draft_theme_publish'=>'Publish the draft theme after safety checks. Replaces live theme files; browser approval required.');
+                $descriptions=array('cli_run'=>'Run an allowlisted WordPress administrative command using native PHP, not a shell. Supports posts, comments, users, roles, plugins, themes, options, transients, database and core. Plain read-only SQL runs without browser approval; operations requiring approval include a fresh state preview.','site_info'=>'Read site, theme, plugin and authenticated WordPress user information.','file_read'=>'Read a bounded theme or wp-content text file. Private/configuration files and sandbox escapes are denied.','file_write'=>'Write a draft theme file with PHP syntax checks and optional source-hash concurrency protection.','content_edit'=>'Replace exact text in an authorized post, meta value or allowed option.','draft_theme_publish'=>'Publish the draft theme after safety checks. Replaces live theme files; browser approval required.');
                 $desc=$descriptions[$name]??($label.'. Uses the original WordPress handler and capability checks. '.($read?'Read operation.':'Write or potentially destructive operation; requires local browser approval.'));
                 $callback=is_array($def['permission_callback']) ? $def['permission_callback'][1] : '';
                 $caps=array('can_manage_themes'=>'edit_theme_options','can_manage_options'=>'manage_options','can_edit_posts'=>'edit_posts','can_read_themes'=>'edit_themes (edit_theme_options on a locked single site)','can_read_files'=>'edit_themes for theme files; manage_options for wp-content; network administrator on multisite','can_edit_themes'=>'edit_themes; respects DISALLOW_FILE_EDIT and DISALLOW_FILE_MODS','can_publish_theme'=>'edit_themes and switch_themes','can_edit_content'=>'edit_post for the target post; manage_options for options','can_run_cli'=>'manage_options plus the command-specific capability','can_edit_code_snippets_approved'=>'wpcode_edit_snippets');
@@ -108,7 +108,19 @@ final class UWNext_Tools {
         if($perm!==true) { UWNext_Store::log($name,'denied');return is_wp_error($perm)?$perm:self::deny('capability_denied','WordPress permission denied.'); }
         // A read-only content search must not use the broad theme capability to reveal private posts.
         if(str_starts_with($tool['route'],'/content/') && in_array($args['target_type']??'',array('post','meta'),true) && !current_user_can('edit_post',(int)($args['post_id']??0))) { return self::deny('capability_denied','This post is not editable by this user.'); }
-        if($name==='cli_run') { $policy=(new UWNext_CLI())->uwnext_preview($req['command']); if(is_wp_error($policy)) { return $policy; } }
+        if($name==='cli_run') {
+            $cli=new UWNext_CLI();
+            $policy=$cli->uwnext_preview($req['command']);
+            if(is_wp_error($policy)) { return $policy; }
+            if(!$approval && empty($req['detach']) && $cli->uwnext_is_read_query($policy)) {
+                // Use the unapproved native path: it retains transaction and SQL restrictions.
+                $result=$cli->run($req['command'],(bool)$req['confirm_write']);
+                if(is_wp_error($result) && $result->get_error_code()==='approval_required') {
+                    return self::deny('sql_read_refused','The native database handler refused this statement as a read. No write was dispatched.',409);
+                }
+                return $result;
+            }
+        }
         $op=UWNext_Store::id();$row=null;$mode='exact';
         // Bypass is restricted to the two proof routes allowed by GPL 1.20.5.
         // Detached jobs keep their existing exact-operation authorization.
@@ -120,7 +132,8 @@ final class UWNext_Tools {
             if(!$approval && $mode==='exact') { return self::request_approval($name,$args,$req); }
             if($mode==='exact') {
             $row=UWNext_Store::get('approval',$approval);
-            if(!$row || empty($row['approved']) || $row['expires']<=time() || $row['user']!==get_current_user_id() || !hash_equals($row['connection'],UWNext_Auth::$connection) || !hash_equals($row['digest'],UWNext_Store::digest($name,$args)) || $row['site']!==site_url()) { return self::deny('approval_invalid','Approval is missing, expired, consumed or does not match this operation.'); }
+            if(!$row || $row['expires']<=time() || $row['user']!==get_current_user_id() || !hash_equals($row['connection'],UWNext_Auth::$connection) || !hash_equals($row['digest'],UWNext_Store::digest($name,$args)) || $row['site']!==site_url()) { return self::deny('approval_invalid','Approval is missing, expired, consumed or does not match this operation.'); }
+            if(empty($row['approved'])) { return self::deny('approval_pending','This exact operation is still awaiting browser approval.',409); }
             $op=$approval;
             }
         }
@@ -155,12 +168,23 @@ final class UWNext_Tools {
                     ? $cli->run_approved($req['command'],(bool)$req['confirm_write'],wp_json_encode($payload['preview']))
                     : $cli->run($req['command'],(bool)$req['confirm_write']));
             } else { self::$executing=!$tool['read']; $out=call_user_func($def['callback'],$req); }
+            // The native SQL scope check refuses before dispatch if a session/bypass
+            // cannot authorize this exact statement. Preserve that protection, but
+            // return a fresh human approval rather than a terminal dead end.
+            if($name==='cli_run' && $mode!=='exact' && is_wp_error($out) && $out->get_error_code()==='sql_needs_own_approval') {
+                UWNext_Store::log($name,'failed',$op);
+                return self::request_approval($name,$args,$req);
+            }
+            if(is_wp_error($out) && $out->get_error_code()==='sql_outcome_uncertain') {
+                UWNext_Store::log($name,'outcome_uncertain',$op);
+                return new WP_Error('sql_outcome_uncertain',$out->get_error_message(),array('status'=>503,'operation_id'=>$op,'retryable'=>false));
+            }
             $failed=is_wp_error($out) || ($out instanceof WP_REST_Response && ($out->get_status()>=400 || (!empty($out->get_data()['exit_code']))));
             UWNext_Store::log($name,$failed?'failed':'completed',$op);
             return $out;
         } catch(Throwable $error) {
             UWNext_Store::log($name,'host_failure',$op);
-            return self::deny('host_failure','WordPress could not complete the operation. Inspect the local receipt before retrying a write.',503);
+            return new WP_Error('host_failure','Execution outcome may be uncertain. Inspect the operation receipt and target state before making any further change.',array('status'=>503,'operation_id'=>$op,'retryable'=>false));
         } finally { UWNext_Approval_Bypass::$request_bypassed=false;self::$executing=false; if($lock && get_option('uwnext_write_lock')===$op) { delete_option('uwnext_write_lock'); } }
     }
     public static function request_approval($name,$args,$request) {
@@ -174,7 +198,10 @@ final class UWNext_Tools {
         }
         $id=UWNext_Store::id();
         $row=array('id'=>$id,'site'=>site_url(),'user'=>get_current_user_id(),'connection'=>UWNext_Auth::$connection,'digest'=>UWNext_Store::digest($name,$args),'expires'=>time()+600,'approved'=>false,'tool'=>$name,'payload'=>UWNext_Store::encrypt(array('arguments'=>$args,'preview'=>$preview)));
-        UWNext_Store::put('approval',$id,$row); UWNext_Store::log($name,'approval_requested',$id);
+        if(!UWNext_Store::put('approval',$id,$row)) {
+            return self::deny('approval_unavailable','The approval could not be stored. No operation was dispatched.',503);
+        }
+        UWNext_Store::log($name,'approval_requested',$id);
         return new WP_Error('approval_required','Review and approve this exact operation in your WordPress browser session, then repeat the call with approval_id.',array('status'=>409,'approval_id'=>$id,'expires'=>$row['expires'],'approval_url'=>admin_url('admin.php?page=unlimited-wp-mcp-next&approval='.rawurlencode($id))));
     }
     private static function theme_snapshot() {

@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - '**.php'
+      - 'gateway/**'
+      - '.github/workflows/php-lint.yml'
   push:
     branches: [main]
     paths:
@@ -19,11 +21,16 @@ jobs:
         php: ['8.1', '8.3']
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Setup PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite, sqlite3, mbstring
+          ini-values: sendmail_path=/bin/true
 
       - name: Show PHP version
         run: php --version
@@ -35,3 +42,76 @@ jobs:
             -not -path './node_modules/*' \
             -print0 \
             | xargs -0 -n1 -P 4 php -l
+
+      - name: Run PHP regression suites
+        run: |
+          set -euo pipefail
+          mkdir -p ../.runtime
+          for test in updates update-recovery approvals connection; do
+            php "tests/$test.php"
+          done
+          php tests/approvals.php sql
+
+      - uses: actions/setup-node@v4
+        if: matrix.php == '8.3'
+        with:
+          node-version: '22'
+
+      - name: Run gateway regression suite
+        if: matrix.php == '8.3'
+        run: npm --prefix gateway test
+
+      - name: Run isolated WordPress integration and contract checks
+        if: matrix.php == '8.3'
+        run: |
+          set -euo pipefail
+          mkdir -p ../audit/next-generation
+          curl --fail --silent --show-error --location https://wordpress.org/wordpress-6.9.tar.gz -o "$RUNNER_TEMP/wordpress.tar.gz"
+          tar -xzf "$RUNNER_TEMP/wordpress.tar.gz" -C ../.runtime
+          curl --fail --silent --show-error --location https://downloads.wordpress.org/plugin/sqlite-database-integration.2.2.9.zip -o "$RUNNER_TEMP/sqlite.zip"
+          unzip -q "$RUNNER_TEMP/sqlite.zip" -d ../.runtime/wordpress/wp-content/plugins
+          sed -e "s#{SQLITE_IMPLEMENTATION_FOLDER_PATH}#$(realpath ../.runtime/wordpress/wp-content/plugins/sqlite-database-integration)#g" \
+              -e 's#{SQLITE_PLUGIN}#sqlite-database-integration/load.php#g' \
+              ../.runtime/wordpress/wp-content/plugins/sqlite-database-integration/db.copy > ../.runtime/wordpress/wp-content/db.php
+          export PHP_BINARY="$(command -v php)"
+          python3 tests/run-local.py
+          node --test tests/acceptance-wordpress-routing.mjs tests/acceptance-routing.test.mjs
+          python3 tests/generate-catalog.py --check
+          git fetch --no-tags https://github.com/awesomemotive/wpvibe-ai-mcp.git 62bc77ccd1c15faf766f527a7935fe32f1b227d3
+          python3 tests/generate-compat-baseline.py --check
+          node tests/generate-interface-report.mjs --check
+          python3 tests/audit-source.py
+          python3 tests/acceptance-audit.py
+
+      - name: Build and verify staging-only ZIP
+        if: matrix.php == '8.3' && github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          tracked=$(git ls-tree --name-only HEAD)
+          paths=(unlimited-wp-mcp-next.php includes assets LICENSE UPSTREAM.md readme.txt)
+          while IFS= read -r item; do
+            case "$item" in
+              starter-themes|third-party|languages|workflows|LICENSE-*|NOTICE*|COPYING*) paths+=("$item") ;;
+            esac
+          done <<< "$tracked"
+          mkdir -p "$RUNNER_TEMP/uwnext-staging/check"
+          cd "$GITHUB_WORKSPACE"
+          zip="$RUNNER_TEMP/uwnext-staging/unlimited-wp-mcp-next.zip"
+          git archive --format=zip --prefix=unlimited-wp-mcp-next/ -o "$zip" HEAD -- "${paths[@]}"
+          unzip -t "$zip"
+          unzip -q "$zip" -d "$RUNNER_TEMP/uwnext-staging/check"
+          find "$RUNNER_TEMP/uwnext-staging/check" -name '*.php' -print0 | xargs -0 -n1 php -l
+          git rev-parse HEAD > "$RUNNER_TEMP/uwnext-staging/source-commit.txt"
+          PHP_BINARY="$(command -v php)" UWNEXT_SOURCE="$RUNNER_TEMP/uwnext-staging/check/unlimited-wp-mcp-next" UWNEXT_WORKSPACE="$(realpath ..)" UWNEXT_EVIDENCE=package python3 tests/run-local.py
+          cd "$RUNNER_TEMP/uwnext-staging"
+          sha256sum unlimited-wp-mcp-next.zip > SHA256SUMS
+          sha256sum -c SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.php == '8.3' && github.event_name == 'pull_request'
+        with:
+          name: unlimited-wp-mcp-next-staging
+          path: |
+            ${{ runner.temp }}/uwnext-staging/unlimited-wp-mcp-next.zip
+            ${{ runner.temp }}/uwnext-staging/source-commit.txt
+            ${{ runner.temp }}/uwnext-staging/SHA256SUMS

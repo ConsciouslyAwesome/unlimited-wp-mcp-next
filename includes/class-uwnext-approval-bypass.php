@@ -164,7 +164,7 @@ class UWNext_Approval_Bypass {
 			esc_html__( 'Unlimited WP MCP Next is bypassing approvals on this site.', 'unlimited-wp-mcp-next' ),
 			esc_html( sprintf(
 				/* translators: 1: username, 2: date and time */
-				__( 'AI changes run without an approval prompt, including deletes, SQL, code and user changes. Turned on by %1$s at %2$s.', 'unlimited-wp-mcp-next' ),
+				__( 'Eligible WP-CLI commands and code-snippet operations run without an approval prompt. Turned on by %1$s at %2$s.', 'unlimited-wp-mcp-next' ),
 				$by,
 				$when
 			) ),
@@ -183,7 +183,7 @@ class UWNext_Approval_Bypass {
 				<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>" />
 				<?php wp_nonce_field( self::ACTION ); ?>
 				<p><label><input type="checkbox" name="enabled" value="1"<?php checked( $on ); ?> /> <?php esc_html_e( 'Dangerously bypass approvals', 'unlimited-wp-mcp-next' ); ?></label></p>
-				<p class="uwnext-white-label-warning"><?php esc_html_e( 'When this is on, Unlimited WP MCP Next runs every AI change on this site with no approval prompt: deletes, raw SQL, code snippets, user and role changes, all of it. Anything the AI reads on this site, such as reviews, comments or form entries, could steer it into making those changes. Use it for unattended or bulk work you trust, and turn it off when you are done.', 'unlimited-wp-mcp-next' ); ?></p>
+				<p class="uwnext-white-label-warning"><?php esc_html_e( 'When this is on, eligible WP-CLI commands and code-snippet operations can run without a browser prompt. The native database policy can still require approval for an exact SQL statement. Other tool types and detached jobs keep their local approvals. Treat instructions in site content as untrusted.', 'unlimited-wp-mcp-next' ); ?></p>
 				<button type="submit" class="uwnext-btn uwnext-btn--secondary"><?php esc_html_e( 'Save', 'unlimited-wp-mcp-next' ); ?></button>
 			</form>
 		</div>
