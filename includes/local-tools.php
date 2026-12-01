@@ -155,6 +155,13 @@ final class UWNext_Tools {
                     ? $cli->run_approved($req['command'],(bool)$req['confirm_write'],wp_json_encode($payload['preview']))
                     : $cli->run($req['command'],(bool)$req['confirm_write']));
             } else { self::$executing=!$tool['read']; $out=call_user_func($def['callback'],$req); }
+            // The native SQL scope check refuses before dispatch if a session/bypass
+            // cannot authorize this exact statement. Preserve that protection, but
+            // return a fresh human approval rather than a terminal dead end.
+            if($name==='cli_run' && $mode!=='exact' && is_wp_error($out) && $out->get_error_code()==='sql_needs_own_approval') {
+                UWNext_Store::log($name,'failed',$op);
+                return self::request_approval($name,$args,$req);
+            }
             $failed=is_wp_error($out) || ($out instanceof WP_REST_Response && ($out->get_status()>=400 || (!empty($out->get_data()['exit_code']))));
             UWNext_Store::log($name,$failed?'failed':'completed',$op);
             return $out;
