@@ -115,6 +115,8 @@ check(($sql_write_gate['code']??'')==='approval_required','SQL row mutation requ
 check($wpdb->get_var("SELECT value FROM {$wpdb->prefix}migration_fixture WHERE id=1")==='before','SQL preview does not mutate fixture row');
 $sql_write_id=$sql_write_gate['data']['approval_id']??'';
 check(UWNext_Admin::approve($sql_write_id,$admin->ID),'fixture browser approves exact SQL mutation');
+$sql_receipt=data(tool('operation_receipt',array('operation_id'=>$sql_write_id)));
+check(in_array('approved',array_column($sql_receipt,'status'),true),'browser approval is visible to the requesting connection');
 $sql_write_args['approval_id']=$sql_write_id;$sql_write_result=tool('cli_run',$sql_write_args);
 check(empty($sql_write_result['result']['isError'])&&$wpdb->get_var("SELECT value FROM {$wpdb->prefix}migration_fixture WHERE id=1")==='after','approved SQL mutation executes native handler');
 $dry_args=array('command'=>'search-replace Changed Replaced {prefix}posts --dry-run');

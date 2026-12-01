@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - '**.php'
+      - 'gateway/**'
+      - '.github/workflows/php-lint.yml'
   push:
     branches: [main]
     paths:
@@ -62,9 +64,10 @@ jobs:
         if: matrix.php == '8.3'
         run: |
           set -euo pipefail
+          mkdir -p ../audit/next-generation
           curl --fail --silent --show-error --location https://wordpress.org/wordpress-6.9.tar.gz -o "$RUNNER_TEMP/wordpress.tar.gz"
           tar -xzf "$RUNNER_TEMP/wordpress.tar.gz" -C ../.runtime
-          curl --fail --silent --show-error --location https://downloads.wordpress.org/plugin/sqlite-database-integration.2.2.21.zip -o "$RUNNER_TEMP/sqlite.zip"
+          curl --fail --silent --show-error --location https://downloads.wordpress.org/plugin/sqlite-database-integration.2.2.9.zip -o "$RUNNER_TEMP/sqlite.zip"
           unzip -q "$RUNNER_TEMP/sqlite.zip" -d ../.runtime/wordpress/wp-content/plugins
           sed -e "s#{SQLITE_IMPLEMENTATION_FOLDER_PATH}#$(realpath ../.runtime/wordpress/wp-content/plugins/sqlite-database-integration)#g" \
               -e 's#{SQLITE_PLUGIN}#sqlite-database-integration/load.php#g' \

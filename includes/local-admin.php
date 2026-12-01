@@ -20,13 +20,13 @@ final class UWNext_Admin {
         $row['approved']=true;$row['expires']=min($row['expires'],time()+300);
         if(!UWNext_Store::put('approval',$id,$row)) { return false; }
         if($remember_sql) { UWNext_SQL_Approvals::remember($row); }
-        UWNext_Store::log($row['tool'],'approved',$id);return true;
+        UWNext_Store::log($row['tool'],'approved',$id,$row['connection']);return true;
     }
     public static function action() {
         self::browser(); check_admin_referer('uwnext_action'); nocache_headers();
         $action=sanitize_key(wp_unslash($_POST['do']??''));$id=sanitize_text_field(wp_unslash($_POST['id']??''));
         if($action==='approve') { if(!self::approve($id,get_current_user_id(),!empty($_POST['remember_sql']))) { wp_die('Approval expired or unavailable.',409); } }
-        elseif($action==='decline') { $row=UWNext_Store::get('approval',$id);if($row && $row['user']===get_current_user_id() && $row['site']===site_url() && UWNext_Store::consume('approval',$id,$row)){UWNext_Store::log($row['tool'],'declined',$id);} }
+        elseif($action==='decline') { $row=UWNext_Store::get('approval',$id);if($row && $row['user']===get_current_user_id() && $row['site']===site_url() && UWNext_Store::consume('approval',$id,$row)){UWNext_Store::log($row['tool'],'declined',$id,$row['connection']);} }
         elseif($action==='revoke') { $row=UWNext_Store::get('connection',$id);if($row && ($row['user']===get_current_user_id() || current_user_can('manage_options'))){UWNext_Auth::revoke($id);} }
         elseif($action==='create' && current_user_can('manage_options')) {
             if(!is_ssl()) { wp_die('HTTPS is required.',403); }
@@ -41,7 +41,9 @@ final class UWNext_Admin {
             rest_get_server();
             wp_die(esc_html(wp_json_encode(array('local'=>UWNext_Connection::local_report(),'rest_loopback'=>UWNext_Connection::rest_report(),'note'=>'Use Check connection in the Unlimited gateway to verify a remote authenticated site read.'),JSON_PRETTY_PRINT)));
         }
-        wp_safe_redirect(admin_url('admin.php?page=unlimited-wp-mcp-next'));exit;
+        $page='admin.php?page=unlimited-wp-mcp-next';
+        if($action==='approve') { $page.='&approval='.rawurlencode($id); }
+        wp_safe_redirect(admin_url($page));exit;
     }
     private static function form($action,$id='',$label='Submit',$remember_sql=false) {
         echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="display:inline-block;margin:4px">';
