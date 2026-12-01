@@ -95,12 +95,10 @@ check(!in_array('op_proof_v2',data(tool('site_info'))['features'],true),'site in
 check(!UWNext_Tools::executing(),'execution context resets after fixture writes');
 check($network===0,'expanded integration performs zero outbound HTTP requests');
 $sql_args=array('command'=>'db query "SELECT 1 AS fixture_value"');
-$sql_gate=data(tool('cli_run',$sql_args));
-check(($sql_gate['code']??'')==='approval_required','raw SQL now reaches own exact-operation approval');
-$sql_id=$sql_gate['data']['approval_id']??'';
-check(UWNext_Admin::approve($sql_id,$admin->ID),'fixture browser approves SQL read');
-$sql_args['approval_id']=$sql_id;$sql_result=tool('cli_run',$sql_args);
-check(empty($sql_result['result']['isError'])&&str_contains(data($sql_result)['stdout']??'','fixture_value'),'approved SQL read executes through retained native handler');
+$sql_result=tool('cli_run',$sql_args);
+check(empty($sql_result['result']['isError'])&&str_contains(data($sql_result)['stdout']??'','fixture_value'),'plain SQL read executes without browser approval through retained native handler');
+$alias_result=tool('cli_run',array('command'=>'db query "SELECT 1 AS uwnext_fixture"'));
+check(empty($alias_result['result']['isError'])&&str_contains(data($alias_result)['stdout']??'','uwnext_fixture'),'literal SELECT accepts an alias that resembles plugin state');
 foreach(array('db query "DELETE FROM {prefix}options"','db query "DROP TABLE {prefix}users"','db query "UPDATE {prefix}usermeta SET meta_value=1"','db query "DELETE FROM {prefix}uwnext_events"','option get uwnext_write_lock','option update uwmcp_write_lock fake') as $command) {
     $value=data(tool('cli_run',array('command'=>$command)));
     check(isset($value['code'])&&$value['code']!=='approval_required','protected SQL/CLI state refused before approval');

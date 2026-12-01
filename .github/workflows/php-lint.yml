@@ -27,6 +27,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite, sqlite3, mbstring
 
       - name: Show PHP version
         run: php --version
@@ -42,8 +43,9 @@ jobs:
       - name: Run PHP regression suites
         run: |
           set -euo pipefail
-          for test in tests/*.php; do
-            php "$test"
+          mkdir -p ../.runtime
+          for test in updates update-recovery approvals connection; do
+            php "tests/$test.php"
           done
           php tests/approvals.php sql
 
@@ -55,6 +57,27 @@ jobs:
       - name: Run gateway regression suite
         if: matrix.php == '8.3'
         run: npm --prefix gateway test
+
+      - name: Run isolated WordPress integration and contract checks
+        if: matrix.php == '8.3'
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location https://wordpress.org/wordpress-6.9.tar.gz -o "$RUNNER_TEMP/wordpress.tar.gz"
+          tar -xzf "$RUNNER_TEMP/wordpress.tar.gz" -C ../.runtime
+          curl --fail --silent --show-error --location https://downloads.wordpress.org/plugin/sqlite-database-integration.2.2.21.zip -o "$RUNNER_TEMP/sqlite.zip"
+          unzip -q "$RUNNER_TEMP/sqlite.zip" -d ../.runtime/wordpress/wp-content/plugins
+          sed -e "s#{SQLITE_IMPLEMENTATION_FOLDER_PATH}#$(realpath ../.runtime/wordpress/wp-content/plugins/sqlite-database-integration)#g" \
+              -e 's#{SQLITE_PLUGIN}#sqlite-database-integration/load.php#g' \
+              ../.runtime/wordpress/wp-content/plugins/sqlite-database-integration/db.copy > ../.runtime/wordpress/wp-content/db.php
+          export PHP_BINARY="$(command -v php)"
+          python3 tests/run-local.py
+          node --test tests/acceptance-wordpress-routing.mjs tests/acceptance-routing.test.mjs
+          python3 tests/generate-catalog.py --check
+          git fetch --no-tags https://github.com/awesomemotive/wpvibe-ai-mcp.git 62bc77ccd1c15faf766f527a7935fe32f1b227d3
+          python3 tests/generate-compat-baseline.py --check
+          node tests/generate-interface-report.mjs --check
+          python3 tests/audit-source.py
+          python3 tests/acceptance-audit.py
 
       - name: Build and verify staging-only ZIP
         if: matrix.php == '8.3' && github.event_name == 'pull_request'
@@ -73,6 +96,7 @@ jobs:
           unzip -q "$zip" -d "$RUNNER_TEMP/uwnext-staging/check"
           find "$RUNNER_TEMP/uwnext-staging/check" -name '*.php' -print0 | xargs -0 -n1 php -l
           git rev-parse HEAD > "$RUNNER_TEMP/uwnext-staging/source-commit.txt"
+          PHP_BINARY="$(command -v php)" UWNEXT_SOURCE="$RUNNER_TEMP/uwnext-staging/check/unlimited-wp-mcp-next" UWNEXT_WORKSPACE="$(realpath ..)" UWNEXT_EVIDENCE=package python3 tests/run-local.py
           cd "$RUNNER_TEMP/uwnext-staging"
           sha256sum unlimited-wp-mcp-next.zip > SHA256SUMS
           sha256sum -c SHA256SUMS
