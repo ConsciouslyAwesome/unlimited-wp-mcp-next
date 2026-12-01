@@ -98,7 +98,13 @@ if(($argv[1]??'')!=='sql') { class UWNext_CLI {
         if(str_contains($command,'uwnext_')){return new WP_Error('protected_state','Protected state');}
         return str_starts_with($command,'db ')?array('operation'=>str_contains($command,'ALTER')?'db_query_alter':'db_query_update:sql','dry_run'=>array('sql'=>$command)):null;
     }
-    public function run_approved(...$args){global $ran;$ran++;return array('ok'=>true);}
+    public function run_approved(...$args){
+        global $ran;
+        if(str_contains($args[0],'scope_drift_fixture') && empty($args[2])){
+            return new WP_Error('sql_needs_own_approval','Exact statement approval required.',array('status'=>409));
+        }
+        $ran++;return array('ok'=>true);
+    }
     public function run(...$args){global $ran;$ran++;return array('ok'=>true);}
 } }
 UWNext_Approval_Bypass::instance();
@@ -138,6 +144,19 @@ check(is_wp_error(UWNext_Approval_Bypass::allows('white_label_enable')),'baselin
 UWNext_Approval_Bypass::$request_bypassed=false;
 check(code(UWNext_Tools::call('content_edit',array('value'=>'safe')),'approval_required'),'bypass does not widen beyond baseline proof routes');
 check(code(UWNext_Tools::call('cli_run',array('command'=>'db query ALTER TABLE wp_posts ADD x INT')),'approval_required'),'schema SQL still asks even with bypass enabled');
+$drift_args=array('command'=>'db query UPDATE wp_posts SET ID=1 /* scope_drift_fixture */');
+$before=$ran;
+$held=UWNext_Tools::call('cli_run',$drift_args);
+check(code($held,'approval_required')&&$ran===$before,'native SQL scope refusal returns fresh approval without executing');
+$held_data=$held->get_error_data();
+check(!empty($held_data['approval_id'])&&str_contains($held_data['approval_url'],$held_data['approval_id']),'scope refusal returns usable browser approval link');
+check(!get_option('uwnext_write_lock')&&!UWNext_Approval_Bypass::$request_bypassed,'scope refusal releases lock and bypass context');
+$held_id=$held_data['approval_id'];
+check(code(UWNext_Tools::call('cli_run',$drift_args+array('approval_id'=>$held_id)),'approval_invalid')&&$ran===$before,'pending fallback approval does not execute');
+check(UWNext_Admin::approve($held_id,7),'fallback approval can be granted by human');
+check(!is_wp_error(UWNext_Tools::call('cli_run',$drift_args+array('approval_id'=>$held_id)))&&$ran===$before+1,'fallback approval executes exact statement once');
+check(code(UWNext_Tools::call('cli_run',$drift_args+array('approval_id'=>$held_id)),'approval_invalid')&&$ran===$before+1,'fallback approval cannot replay');
+
 $audit_ok=false;$before=$ran;check(code(UWNext_Tools::call('code_snippet',array('value'=>'audit-failure')),'audit_unavailable')&&$ran===$before,'audit failure prevents bypass execution');$audit_ok=true;
 $def['callback']=function($r){return UWNext_Approval_Bypass::save_from_request(array('_wpnonce'=>'human-nonce','enabled'=>1));};
 UWNext_Tools::$routes['/code-snippet']['POST']=$def;
