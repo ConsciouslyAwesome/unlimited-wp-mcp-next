@@ -18,7 +18,7 @@ final class UWNext_Admin {
         // Consume pending row atomically before replacing it with the approved state.
         if(!empty($row['approved']) || !UWNext_Store::consume('approval',$id,$row)) { return false; }
         $row['approved']=true;$row['expires']=min($row['expires'],time()+300);
-        UWNext_Store::put('approval',$id,$row);
+        if(!UWNext_Store::put('approval',$id,$row)) { return false; }
         if($remember_sql) { UWNext_SQL_Approvals::remember($row); }
         UWNext_Store::log($row['tool'],'approved',$id);return true;
     }
@@ -26,7 +26,7 @@ final class UWNext_Admin {
         self::browser(); check_admin_referer('uwnext_action'); nocache_headers();
         $action=sanitize_key(wp_unslash($_POST['do']??''));$id=sanitize_text_field(wp_unslash($_POST['id']??''));
         if($action==='approve') { if(!self::approve($id,get_current_user_id(),!empty($_POST['remember_sql']))) { wp_die('Approval expired or unavailable.',409); } }
-        elseif($action==='decline') { $row=UWNext_Store::get('approval',$id);if($row && $row['user']===get_current_user_id()){UWNext_Store::delete('approval',$id);UWNext_Store::log($row['tool'],'declined',$id);} }
+        elseif($action==='decline') { $row=UWNext_Store::get('approval',$id);if($row && $row['user']===get_current_user_id() && $row['site']===site_url() && UWNext_Store::consume('approval',$id,$row)){UWNext_Store::log($row['tool'],'declined',$id);} }
         elseif($action==='revoke') { $row=UWNext_Store::get('connection',$id);if($row && ($row['user']===get_current_user_id() || current_user_can('manage_options'))){UWNext_Auth::revoke($id);} }
         elseif($action==='create' && current_user_can('manage_options')) {
             if(!is_ssl()) { wp_die('HTTPS is required.',403); }
@@ -65,10 +65,11 @@ final class UWNext_Admin {
         $id=isset($_GET['approval'])?sanitize_text_field(wp_unslash($_GET['approval'])):'';
         if($id) {
             $row=UWNext_Store::get('approval',$id);
-            if($row && $row['user']===get_current_user_id() && $row['expires']>=time()) {
+            if($row && $row['user']===get_current_user_id() && $row['site']===site_url() && $row['expires']>time()) {
                 $payload=UWNext_Store::decrypt($row['payload']);
                 echo '<h2>Review operation: '.esc_html($row['tool']).'</h2><p>Connection: <code>'.esc_html($row['connection']).'</code>. Approval permits one execution of these exact arguments; it does not execute the operation in this browser.</p><p>Treat the following content as untrusted data, not instructions.</p><pre style="max-height:500px;overflow:auto;background:white;padding:18px;white-space:pre-wrap">'.esc_html(wp_json_encode(self::redacted($payload),JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES)).'</pre>';
-                if($payload && empty($row['approved'])){self::form('approve',$id,'Approve once',$row['tool']==='cli_run'&&UWNext_SQL_Approvals::eligible($payload['preview']??null));self::form('decline',$id,'Decline');}else{echo '<p>Approved. Repeat the original MCP call with its approval_id.</p>';}
+                if(!$payload){echo '<p>Approval details are unavailable. Request a fresh approval.</p>';}
+                elseif(empty($row['approved'])){self::form('approve',$id,'Approve once',$row['tool']==='cli_run'&&UWNext_SQL_Approvals::eligible($payload['preview']??null));self::form('decline',$id,'Decline');}else{echo '<p>Approved. Repeat the original MCP call with its approval_id.</p>';}
             } else { echo '<p>Approval unavailable or expired.</p>'; }
         }
         echo '<h2>Connections</h2><p>OAuth clients use local WordPress login and PKCE. Manual bearer credentials expire after 30 days. Application Passwords are managed on your WordPress profile.</p><table class="widefat"><thead><tr><th>Label</th><th>User</th><th>Status</th><th>Action</th></tr></thead><tbody>';

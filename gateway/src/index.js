@@ -271,6 +271,10 @@ async function call(env,user,name,input,origin) {
   try { result=await upstream(site,token.token,name,{...args,...(approval?{approval_id:approval}:{})},token.routing); }
   catch(error) { if(name==='site_info')await observe(env,user,site,c.credential_id,{state:'failing',reason:'site_read_transport_failed'},readObserved);throw error; }
   if(name==='site_info') await observe(env,user,site,c.credential_id,verifySiteRead(result,site),readObserved);
+  if(approval && result.identity_matched && nativeError(result.body)==='approval_pending') {
+    // A matched WordPress reply confirms the exact call stopped before execution.
+    await run(env,'UPDATE approval_scopes SET used=0 WHERE approval_hash=? AND user_id=? AND site_id=? AND credential_id=? AND used=1',await hash(approval),user,site.site_id,c.credential_id);
+  }
   const required=approvalPayload(result.body);
   if(required) {
     if(!write||approval) throw new Denied('Unexpected approval response.',-32009);
@@ -316,12 +320,8 @@ async function compatibilityCall(env,user,operation,origin) {
     const encrypted=await seal(env,{approval_id:required.payload.approval_id},scope);
     await run(env,'INSERT INTO compat_pending(request_hash,approval_ciphertext,approval_iv,expires_at) VALUES(?,?,?,?) ON CONFLICT(request_hash) DO UPDATE SET approval_ciphertext=excluded.approval_ciphertext,approval_iv=excluded.approval_iv,expires_at=excluded.expires_at',key,encrypted.ciphertext,encrypted.iv,Number(required.payload.expires)*1000);
     required.replace(required.payload,'Review this operation in WordPress. After approving, repeat the same '+operation.publicName+' call with the same arguments.');
-  } else if(approval) {
-    if(nativeError(result.body)==='approval_invalid') {
-      // WordPress conclusively refused before execution (e.g. browser approval still pending).
-      // Restore only this exact local scope; never retry a request or an uncertain result.
-      await run(env,'UPDATE approval_scopes SET used=0 WHERE approval_hash=? AND user_id=? AND site_id=? AND credential_id=? AND used=1',await hash(approval),user,site.site_id,c.credential_id);
-    }else await run(env,'DELETE FROM compat_pending WHERE request_hash=?',key);
+  } else if(approval && (!result.identity_matched || nativeError(result.body)!=='approval_pending')) {
+    await run(env,'DELETE FROM compat_pending WHERE request_hash=?',key);
   }
   return result;
 }

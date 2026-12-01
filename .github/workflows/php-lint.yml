@@ -19,6 +19,9 @@ jobs:
         php: ['8.1', '8.3']
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Setup PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
@@ -35,3 +38,50 @@ jobs:
             -not -path './node_modules/*' \
             -print0 \
             | xargs -0 -n1 -P 4 php -l
+
+      - name: Run PHP regression suites
+        run: |
+          set -euo pipefail
+          for test in tests/*.php; do
+            php "$test"
+          done
+          php tests/approvals.php sql
+
+      - uses: actions/setup-node@v4
+        if: matrix.php == '8.3'
+        with:
+          node-version: '22'
+
+      - name: Run gateway regression suite
+        if: matrix.php == '8.3'
+        run: npm --prefix gateway test
+
+      - name: Build and verify staging-only ZIP
+        if: matrix.php == '8.3' && github.event_name == 'pull_request'
+        run: |
+          set -euo pipefail
+          tracked=$(git ls-tree --name-only HEAD)
+          paths=(unlimited-wp-mcp-next.php includes assets LICENSE UPSTREAM.md readme.txt)
+          for item in starter-themes third-party languages workflows; do
+            if grep -Fxq "$item" <<< "$tracked"; then paths+=("$item"); fi
+          done
+          mkdir -p "$RUNNER_TEMP/uwnext-staging/check"
+          cd "$GITHUB_WORKSPACE"
+          zip="$RUNNER_TEMP/uwnext-staging/unlimited-wp-mcp-next.zip"
+          git archive --format=zip --prefix=unlimited-wp-mcp-next/ -o "$zip" HEAD -- "${paths[@]}"
+          unzip -t "$zip"
+          unzip -q "$zip" -d "$RUNNER_TEMP/uwnext-staging/check"
+          find "$RUNNER_TEMP/uwnext-staging/check" -name '*.php' -print0 | xargs -0 -n1 php -l
+          git rev-parse HEAD > "$RUNNER_TEMP/uwnext-staging/source-commit.txt"
+          cd "$RUNNER_TEMP/uwnext-staging"
+          sha256sum unlimited-wp-mcp-next.zip > SHA256SUMS
+          sha256sum -c SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.php == '8.3' && github.event_name == 'pull_request'
+        with:
+          name: unlimited-wp-mcp-next-staging
+          path: |
+            ${{ runner.temp }}/uwnext-staging/unlimited-wp-mcp-next.zip
+            ${{ runner.temp }}/uwnext-staging/source-commit.txt
+            ${{ runner.temp }}/uwnext-staging/SHA256SUMS
