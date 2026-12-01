@@ -30,6 +30,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: pdo_sqlite, sqlite3, mbstring
+          ini-values: sendmail_path=/bin/true
 
       - name: Show PHP version
         run: php --version
@@ -88,9 +89,11 @@ jobs:
           set -euo pipefail
           tracked=$(git ls-tree --name-only HEAD)
           paths=(unlimited-wp-mcp-next.php includes assets LICENSE UPSTREAM.md readme.txt)
-          for item in starter-themes third-party languages workflows; do
-            if grep -Fxq "$item" <<< "$tracked"; then paths+=("$item"); fi
-          done
+          while IFS= read -r item; do
+            case "$item" in
+              starter-themes|third-party|languages|workflows|LICENSE-*|NOTICE*|COPYING*) paths+=("$item") ;;
+            esac
+          done <<< "$tracked"
           mkdir -p "$RUNNER_TEMP/uwnext-staging/check"
           cd "$GITHUB_WORKSPACE"
           zip="$RUNNER_TEMP/uwnext-staging/unlimited-wp-mcp-next.zip"
