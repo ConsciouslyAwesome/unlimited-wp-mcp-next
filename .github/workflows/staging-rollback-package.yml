@@ -1,0 +1,53 @@
+name: Amelia staging rollback package
+on:
+  push:
+    branches:
+      - codex/pr4-amelia-rollback-20261205
+permissions:
+  contents: read
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: d328f62312f77b1c91bae9d54f7b6822ea47f7b7
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Archive the exact verified staging source
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 'd328f62312f77b1c91bae9d54f7b6822ea47f7b7'
+          tracked=$(git ls-tree --name-only HEAD)
+          paths=(unlimited-wp-mcp-next.php includes assets LICENSE UPSTREAM.md readme.txt)
+          while IFS= read -r item; do
+            case "$item" in
+              starter-themes|third-party|languages|workflows|LICENSE-*|NOTICE*|COPYING*) paths+=("$item") ;;
+            esac
+          done <<< "$tracked"
+          output="$RUNNER_TEMP/rollback"
+          mkdir -p "$output/check"
+          git archive --format=zip --prefix=unlimited-wp-mcp-next/ -o "$output/unlimited-wp-mcp-next.zip" HEAD -- "${paths[@]}"
+          unzip -t "$output/unlimited-wp-mcp-next.zip"
+          unzip -q "$output/unlimited-wp-mcp-next.zip" -d "$output/check"
+          root="$output/check/unlimited-wp-mcp-next"
+          test -f "$root/includes/class-uwnext-amelia.php"
+          for path in "${paths[@]}"; do
+            diff -qr "$path" "$root/$path"
+          done
+          find "$root" -name '*.php' -print0 | xargs -0 -n1 php -l
+          cd "$output"
+          printf '%s\n' 'd328f62312f77b1c91bae9d54f7b6822ea47f7b7' > source-commit.txt
+          sha256sum unlimited-wp-mcp-next.zip > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amelia-staging-rollback-d328f62
+          path: |
+            ${{ runner.temp }}/rollback/unlimited-wp-mcp-next.zip
+            ${{ runner.temp }}/rollback/source-commit.txt
+            ${{ runner.temp }}/rollback/SHA256SUMS
+          retention-days: 90
