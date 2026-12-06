@@ -75,6 +75,36 @@ final class UWNext_Tools {
         return array('resultType'=>'complete','isError'=>false,'content'=>array(array('type'=>'text','text'=>wp_json_encode($value))));
     }
     public static function deny($code,$message,$status=403) { return new WP_Error($code,$message,array('status'=>$status)); }
+    public static function approval_unavailable($id,$row,$user,$connection=null,$name=null,$args=null) {
+        // Do not disclose metadata about a foreign user's/site's/connection's approval.
+        $status='invalid';
+        if($row) {
+            if($row['user']===$user && $row['site']===site_url() && ($connection===null || hash_equals($row['connection'],$connection))) {
+                if($name!==null && !hash_equals($row['digest'],UWNext_Store::digest($name,$args))) { $status='arguments_changed'; }
+                elseif($row['expires']<=time()) { $status='expired'; }
+                elseif(!empty($row['approved'])) { $status='approved'; }
+                else { $status='pending'; }
+            }
+        } else {
+            $history=UWNext_Store::approval_history($id,$user,$connection);
+            if(in_array($history,array('expired','declined'),true)) { $status=$history; }
+            elseif(in_array($history,array('consumed','started','completed','failed','state_changed','host_failure','outcome_uncertain','uncertain','previewed','queued','schedule_failed','job_authority_expired','job_payload_invalid','job_busy_not_started'),true)) { $status='consumed'; }
+        }
+        $messages=array(
+            'invalid'=>'Approval unavailable or invalid for this site, user or connection. Inspect any existing receipt before requesting a fresh approval.',
+            'arguments_changed'=>'The tool or arguments differ from the approved request. Nothing was dispatched. Repeat the original exact request or request a fresh approval for the changed operation.',
+            'expired'=>'This approval expired before it could be used. Request a fresh approval for the intended operation.',
+            'declined'=>'This approval was declined. Nothing was authorized by it. Request a fresh approval only if you still intend the operation.',
+            'consumed'=>'This approval has already been consumed. Do not replay it. Inspect its operation receipt and current target state before requesting any new change.',
+            'approved'=>'This exact operation has already been approved. Repeat the original MCP call with its approval_id; no mutation occurs in the browser.',
+            'pending'=>'This exact operation is still awaiting browser approval. Review it in WordPress, then repeat the original call.'
+        );
+        return array('approval_status'=>$status,'message'=>$messages[$status]);
+    }
+    private static function approval_error($id,$row,$name,$args) {
+        $detail=self::approval_unavailable($id,$row,get_current_user_id(),UWNext_Auth::$connection,$name,$args);
+        return new WP_Error('approval_invalid',$detail['message'],array('status'=>409,'approval_status'=>$detail['approval_status'],'operation_id'=>$id));
+    }
     public static function validate($tool,$args) {
         if(!is_array($args)) { return self::deny('invalid_arguments','Arguments must be an object.',400); }
         // JSON Schema emitted here uses this bounded subset of 2020-12, validated by WordPress.
@@ -95,6 +125,7 @@ final class UWNext_Tools {
             return $wpdb->get_results($wpdb->prepare("SELECT operation,op_id,status,created FROM {$wpdb->prefix}uwnext_events WHERE op_id=%s AND connection=%s AND user_id=%d ORDER BY id",$args['operation_id'],UWNext_Auth::$connection,get_current_user_id()),ARRAY_A);
         }
         $approval=$args['approval_id']??'';unset($args['approval_id']);
+        if($approval && $tool['read']) { return self::approval_error($approval,UWNext_Store::get('approval',$approval),$name,$args); }
         $def=$tool['def']; $req=new WP_REST_Request($tool['method'],'/'.UWNext_NS.$tool['route']);
         $req->set_attributes($def);
         if($tool['method']==='GET') { $req->set_query_params($args); }
@@ -125,15 +156,14 @@ final class UWNext_Tools {
         // Bypass is restricted to the two proof routes allowed by GPL 1.20.5.
         // Detached jobs keep their existing exact-operation authorization.
         $session=!$approval && $name==='cli_run' && empty($req['detach']) && UWNext_SQL_Approvals::available($policy);
-        $bypass=!$approval && empty($req['detach']) && in_array($name,array('cli_run','code_snippet'),true) && UWNext_Approval_Bypass::is_on();
-        if($name==='cli_run' && (in_array($policy['operation']??'',UWNext_Approval_Bypass::ALWAYS_ASK,true) || (str_starts_with($policy['operation']??'','db_query_') && !UWNext_SQL_Approvals::eligible($policy)))) { $bypass=false; }
+        $bypass=UWNext_Approval_Bypass::permits_local($name,$policy??null,!empty($req['detach']),!empty($approval));
         if($session) { $mode='remembered_sql'; } elseif($bypass) { $mode='bypassed'; }
         if(!$tool['read']) {
             if(!$approval && $mode==='exact') { return self::request_approval($name,$args,$req); }
             if($mode==='exact') {
             $row=UWNext_Store::get('approval',$approval);
-            if(!$row || $row['expires']<=time() || $row['user']!==get_current_user_id() || !hash_equals($row['connection'],UWNext_Auth::$connection) || !hash_equals($row['digest'],UWNext_Store::digest($name,$args)) || $row['site']!==site_url()) { return self::deny('approval_invalid','Approval is missing, expired, consumed or does not match this operation.'); }
-            if(empty($row['approved'])) { return self::deny('approval_pending','This exact operation is still awaiting browser approval.',409); }
+            if(!$row || $row['expires']<=time() || $row['user']!==get_current_user_id() || !hash_equals($row['connection'],UWNext_Auth::$connection) || !hash_equals($row['digest'],UWNext_Store::digest($name,$args)) || $row['site']!==site_url()) { return self::approval_error($approval,$row,$name,$args); }
+            if(empty($row['approved'])) { return new WP_Error('approval_pending','This exact operation is still awaiting browser approval. Review it in WordPress, then repeat the original call.',array('status'=>409,'approval_status'=>'pending','operation_id'=>$approval)); }
             $op=$approval;
             }
         }
@@ -143,7 +173,10 @@ final class UWNext_Tools {
             if(!$lock) { return self::deny('operation_busy','Another write is running or needs recovery. Inspect recent receipts before clearing a stale lock in WordPress.',409); }
             if($mode==='remembered_sql' && !UWNext_SQL_Approvals::take($policy)) { delete_option('uwnext_write_lock');return self::request_approval($name,$args,$req); }
             if($mode==='bypassed' && !UWNext_Approval_Bypass::is_on()) { delete_option('uwnext_write_lock');return self::request_approval($name,$args,$req); }
-            if($mode==='exact' && !UWNext_Store::consume('approval',$approval,$row)) { delete_option('uwnext_write_lock');return self::deny('approval_spent','Approval was already used.'); }
+            if($mode==='exact') {
+                if(!UWNext_Store::consume('approval',$approval,$row)) { delete_option('uwnext_write_lock');return self::deny('approval_spent','Approval is no longer available. Inspect its receipt and target state before requesting another change.',409); }
+                if(!UWNext_Store::log($name,'consumed',$op)) { delete_option('uwnext_write_lock');return self::deny('audit_unavailable','Approval was consumed but its receipt could not be stored. No operation was dispatched.',503); }
+            }
         }
         try {
             if($name==='cli_run'&&!empty($req['detach'])) { return UWNext_Jobs::enqueue($op,$row); }
@@ -171,7 +204,8 @@ final class UWNext_Tools {
             // The native SQL scope check refuses before dispatch if a session/bypass
             // cannot authorize this exact statement. Preserve that protection, but
             // return a fresh human approval rather than a terminal dead end.
-            if($name==='cli_run' && $mode!=='exact' && is_wp_error($out) && $out->get_error_code()==='sql_needs_own_approval') {
+            if($name==='cli_run' && $mode!=='exact' && is_wp_error($out)
+                && ($out->get_error_code()==='sql_needs_own_approval' || ($mode==='bypassed' && $out->get_error_code()==='uwnext_bypass_off'))) {
                 UWNext_Store::log($name,'failed',$op);
                 return self::request_approval($name,$args,$req);
             }
@@ -180,7 +214,9 @@ final class UWNext_Tools {
                 return new WP_Error('sql_outcome_uncertain',$out->get_error_message(),array('status'=>503,'operation_id'=>$op,'retryable'=>false));
             }
             $failed=is_wp_error($out) || ($out instanceof WP_REST_Response && ($out->get_status()>=400 || (!empty($out->get_data()['exit_code']))));
-            UWNext_Store::log($name,$failed?'failed':'completed',$op);
+            // Do not let arbitrary extension/REST output relabel a real write receipt.
+            $previewed=$name==='cli_run' && $out instanceof WP_REST_Response && !empty($out->get_data()['preview']);
+            UWNext_Store::log($name,$failed?'failed':($previewed?'previewed':'completed'),$op);
             return $out;
         } catch(Throwable $error) {
             UWNext_Store::log($name,'host_failure',$op);
@@ -202,7 +238,7 @@ final class UWNext_Tools {
             return self::deny('approval_unavailable','The approval could not be stored. No operation was dispatched.',503);
         }
         UWNext_Store::log($name,'approval_requested',$id);
-        return new WP_Error('approval_required','Review and approve this exact operation in your WordPress browser session, then repeat the call with approval_id.',array('status'=>409,'approval_id'=>$id,'expires'=>$row['expires'],'approval_url'=>admin_url('admin.php?page=unlimited-wp-mcp-next&approval='.rawurlencode($id))));
+        return new WP_Error('approval_required','Review and approve this exact operation in your WordPress browser session, then repeat the call with approval_id.',array('status'=>409,'approval_status'=>'pending','preview'=>true,'mutation_performed'=>false,'approval_id'=>$id,'expires'=>$row['expires'],'approval_url'=>admin_url('admin.php?page=unlimited-wp-mcp-next&approval='.rawurlencode($id))));
     }
     private static function theme_snapshot() {
         $slug=get_option('uwnext_draft_theme');$root=realpath(get_theme_root());

@@ -67,8 +67,17 @@ class UWNext_CLI {
     /** Only release reads that the native handler can safely run without approval. */
     public function uwnext_is_read_query($preview) {
         $sql=$this->db_query_raw;
-        return $preview===null && is_string($sql) && !$this->sql_has_second_statement($sql)
-            && $this->sql_verdict($sql)[0]==='read' && $this->sql_legacy_read($sql);
+        if($preview!==null || !is_string($sql) || $this->sql_has_second_statement($sql)) { return false; }
+        $verdict=$this->sql_verdict($sql);
+        if($verdict[0]!=='read') { return false; }
+        if($this->sql_legacy_read($sql)) { return true; }
+        // CTEs can end in a write. Reuse the native target parser in both SQL
+        // escape modes and allow only a terminal SELECT through the unapproved
+        // native handler. It requires a core wpdb read-only transaction;
+        // failure to establish that transaction must never permit a write.
+        return $verdict[1]==='WITH'
+            && $this->sql_write_target_zone($this->sql_identifier_tokens($sql,true))===array()
+            && $this->sql_write_target_zone($this->sql_identifier_tokens($sql,false))===array();
     }
 
 	use UWNext_CLI_Parse;
@@ -986,6 +995,13 @@ class UWNext_CLI {
 			return $result;
 		}
 
+		// Only trusted native handler metadata identifies previews, never arbitrary site content.
+		$preview = ! empty( $result['requires_confirmation'] );
+		if ( in_array( $command_key, array( 'plugin update', 'theme update', 'search-replace' ), true ) && 0 === (int) $result['exit_code'] ) {
+			$native_data = json_decode( (string) $result['stdout'], true );
+			$preview = $preview || ( is_array( $native_data ) && true === ( $native_data['dry_run'] ?? false ) );
+		}
+
 		// Append-only audit log for destructive operations. Only writes on the
 		// run_approved path so the audit log records actually-executed destructive
 		// ops, not every command. Refusals of unapprovable targets are logged
@@ -993,7 +1009,7 @@ class UWNext_CLI {
 		// endpoint is exactly the trail an operator needs, and leaving it out
 		// would make an escalation attempt invisible. Failures are swallowed
 		// inside log_execution.
-		if ( $this->skip_destructive && $destructive && empty( $result['requires_confirmation'] ) ) {
+		if ( $this->skip_destructive && $destructive && ! $preview ) {
 			UWNext_Audit_Log::log_execution( array(
 				'operation'      => $destructive['operation'],
 				'command'        => 'wp ' . $command_key,
@@ -1021,6 +1037,12 @@ class UWNext_CLI {
 			'execution_time_ms' => $elapsed,
 		);
 
+		if ( $preview ) {
+			$response['result_type'] = 'preview';
+			$response['preview'] = true;
+			$response['mutation_performed'] = false;
+			$response['preview_message'] = 'Preview only. No mutation was performed.';
+		}
 		if ( ! empty( $result['requires_confirmation'] ) ) {
 			$response['requires_confirmation'] = true;
 			$response['message']               = $result['message'];

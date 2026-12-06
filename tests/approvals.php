@@ -30,7 +30,7 @@ function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
 function rest_validate_value_from_schema(...$args){return true;}
 class UWNext_Auth { public static $connection=''; }
 class UWNext_Store {
-    public static $rows=array();
+    public static $rows=array(),$history=array();
     static function id(){return bin2hex(random_bytes(24));}
     static function get($k,$id){return self::$rows[$k][$id]??false;}
     static function put($k,$id,$v){if(isset(self::$rows[$k][$id])){return false;}self::$rows[$k][$id]=$v;return true;}
@@ -38,10 +38,16 @@ class UWNext_Store {
     static function consume($k,$id,$v){if(self::get($k,$id)!==$v){return false;}self::delete($k,$id);return true;}
     static function encrypt($v){return json_encode($v);}static function decrypt($v){return json_decode($v,true);}
     static function digest($tool,$args){return hash('sha256',json_encode(array(site_url(),$tool,$args)));}
-    static function log($op,$status,$id=''){global $events,$audit_ok;$events[]=array($op,$status,$id);return $audit_ok;}
+    static function log($op,$status,$id='',$connection=null,$user=null){global $events,$audit_ok;$events[]=array($op,$status,$id);if($audit_ok){self::$history[$id]=array($status,$user??get_current_user_id(),$connection??UWNext_Auth::$connection,site_url());}return $audit_ok;}
+    static function approval_history($id,$user,$connection=null){$v=self::$history[$id]??null;return $v&&$v[1]===$user&&($connection===null||$v[2]===$connection)&&$v[3]===site_url()?$v[0]:'';}
 }
 class UWNext_Audit_Log {static function log_execution($args){return UWNext_Store::log($args['operation'],'changed');}}
-class WP_REST_Response {}
+class WP_REST_Response {
+    private $data;
+    function __construct($data){$this->data=$data;}
+    function get_status(){return 200;}
+    function get_data(){return $this->data;}
+}
 class WP_REST_Request implements ArrayAccess {
     private $params=array();function __construct(...$args){}function set_attributes($v){}
     function set_query_params($v){$this->params=$v;}function set_body_params($v){$this->params=$v;}
@@ -91,6 +97,23 @@ if(($argv[1]??'')==='sql'){
     $sql='db query "SELECT 1 AS uwnext_parity"';
     $preview=$cli->uwnext_preview($sql);
     check($cli->uwnext_is_read_query($preview),'harmless alias in a table-free literal SELECT passes native classification');
+    foreach(array(
+        'WITH probe AS (SELECT 1 AS value) SELECT value FROM probe',
+        'WITH RECURSIVE seq AS (SELECT 1 AS n UNION ALL SELECT n+1 FROM seq WHERE n<3) SELECT n FROM seq',
+        'WITH a AS (SELECT 1 AS n), b AS (SELECT n FROM a) SELECT n FROM b'
+    ) as $cte) {
+        $reader=new UWNext_CLI();$policy=$reader->uwnext_preview('db query "'.$cte.'"');
+        check($reader->uwnext_is_read_query($policy),'read-only CTE qualifies for native guarded path: '.$cte);
+    }
+    foreach(array(
+        'WITH probe AS (SELECT 1 AS value) UPDATE wp_posts SET post_title=\'safe\' WHERE ID=1',
+        'WITH probe AS (SELECT 1 AS value) DELETE FROM wp_posts WHERE ID=1',
+        'WITH probe AS (SELECT SLEEP(1)) SELECT * FROM probe',
+        'WITH probe AS (SELECT 1) SELECT * FROM probe; DELETE FROM wp_posts'
+    ) as $cte) {
+        $reader=new UWNext_CLI();$policy=$reader->uwnext_preview('db query "'.$cte.'"');
+        check(!$reader->uwnext_is_read_query($policy),'write, slow or multi-statement CTE cannot use fast read path: '.$cte);
+    }
     check(code((new UWNext_CLI())->uwnext_preview('db query "SELECT * FROM wp_uwnext_events"'),'protected_state'),'protected tables remain blocked');
     $out=method(new UWNext_CLI(),'db_query_session_transaction','UPDATE wp_posts SET post_title=\'code\'');
     check(in_array('ROLLBACK',$wpdb->queries,true)&&!in_array('COMMIT',$wpdb->queries,true)&&!empty($out['exit_code']),'native code-storage change rolls back remembered SQL');
@@ -107,6 +130,9 @@ if(($argv[1]??'')!=='sql') { class UWNext_CLI {
     public function uwnext_is_read_query($preview){return $preview===null;}
     public function run_approved(...$args){
         global $ran;
+        if(str_contains($args[0],'always_ask_fixture') && empty($args[2])){
+            return new WP_Error('uwnext_bypass_off','Native always-ask operation requires exact approval.',array('status'=>403));
+        }
         if(str_contains($args[0],'scope_drift_fixture') && empty($args[2])){
             return new WP_Error('sql_needs_own_approval','Exact statement approval required.',array('status'=>409));
         }
@@ -138,10 +164,20 @@ UWNext_Tools::$routes=array('/code-snippet'=>array('POST'=>$def),'/content/edit'
 UWNext_Auth::$connection='oauth:one';
 $first=UWNext_Tools::call('code_snippet',array('value'=>'first'));check(code($first,'approval_required')&&$ran===0,'normal exact approval is required before execution');$id=$first->get_error_data()['approval_id'];
 check(UWNext_Admin::approve($id,7),'ordinary approval can be granted');
-check(code(UWNext_Tools::call('code_snippet',array('value'=>'changed','approval_id'=>$id)),'approval_invalid'),'ordinary approval cannot change arguments');
+$changed=UWNext_Tools::call('code_snippet',array('value'=>'changed','approval_id'=>$id));
+check(code($changed,'approval_invalid')&&$changed->get_error_data()['approval_status']==='arguments_changed'&&$ran===0,'ordinary approval cannot change arguments');
 UWNext_Auth::$connection='oauth:two';check(code(UWNext_Tools::call('code_snippet',array('value'=>'first','approval_id'=>$id)),'approval_invalid'),'ordinary approval stays connection-bound');UWNext_Auth::$connection='oauth:one';
 check(!is_wp_error(UWNext_Tools::call('code_snippet',array('value'=>'first','approval_id'=>$id)))&&$ran===1,'matching exact-operation approval executes once');
-check(code(UWNext_Tools::call('code_snippet',array('value'=>'first','approval_id'=>$id)),'approval_invalid'),'spent approval cannot replay');
+$spent=UWNext_Tools::call('code_snippet',array('value'=>'first','approval_id'=>$id));
+check(code($spent,'approval_invalid')&&$spent->get_error_data()['approval_status']==='consumed','spent approval cannot replay and identifies consumed status');
+$original=UWNext_Tools::$routes['/content/edit']['POST']['callback'];
+UWNext_Tools::$routes['/content/edit']['POST']['callback']=function($r){global $ran;$ran++;return new WP_REST_Response(array('preview'=>true));};
+$request=array('value'=>'arbitrary output');
+$receipt_id=UWNext_Tools::call('content_edit',$request)->get_error_data()['approval_id'];
+UWNext_Admin::approve($receipt_id,7);$before=$ran;
+$request['approval_id']=$receipt_id;UWNext_Tools::call('content_edit',$request);
+check($ran===$before+1&&UWNext_Store::approval_history($receipt_id,7,UWNext_Auth::$connection)==='completed','untrusted handler payload cannot relabel executed mutation as preview');
+UWNext_Tools::$routes['/content/edit']['POST']['callback']=$original;
 check(code(UWNext_Tools::call('cli_run',array('command'=>'option update uwnext_bypass_approvals 1')),'protected_state'),'MCP CLI cannot enable bypass');
 UWNext_Auth::$connection='';UWNext_Approval_Bypass::save_from_request($post);UWNext_Auth::$connection='oauth:one';
 $before=$ran;$out=UWNext_Tools::call('code_snippet',array('value'=>'bypassed'));
@@ -152,7 +188,12 @@ UWNext_Approval_Bypass::$request_bypassed=true;
 check(is_wp_error(UWNext_Approval_Bypass::allows('white_label_enable')),'baseline white-label enabling always asks under bypass');
 UWNext_Approval_Bypass::$request_bypassed=false;
 check(code(UWNext_Tools::call('content_edit',array('value'=>'safe')),'approval_required'),'bypass does not widen beyond baseline proof routes');
+check(!UWNext_Approval_Bypass::permits_local('cli_run',null,true,false),'detached jobs retain exact approval');
+check(!UWNext_Approval_Bypass::permits_local('cli_run',null,false,true),'explicit approval can never fall through to bypass');
 check(code(UWNext_Tools::call('cli_run',array('command'=>'db query ALTER TABLE wp_posts ADD x INT')),'approval_required'),'schema SQL still asks even with bypass enabled');
+$before=$ran;
+$nativeAlways=UWNext_Tools::call('cli_run',array('command'=>'db query UPDATE wp_posts SET ID=1 /* always_ask_fixture */'));
+check(code($nativeAlways,'approval_required')&&$ran===$before,'native bypass-off refusal falls back to exact review without dispatch');
 $drift_args=array('command'=>'db query UPDATE wp_posts SET ID=1 /* scope_drift_fixture */');
 $before=$ran;
 $held=UWNext_Tools::call('cli_run',$drift_args);
@@ -167,7 +208,10 @@ check($held_row['site']===$site && $held_row['user']===$uid && $held_row['connec
 check($held_payload['arguments']===$drift_args && $held_payload['preview']['operation']==='db_query_update:sql' && $held_payload['preview']['dry_run']['sql']===$drift_args['command'],'fallback approval retains exact arguments and native snapshot');
 check(code(UWNext_Tools::call('cli_run',$drift_args+array('approval_id'=>$held_id)),'approval_pending')&&$ran===$before,'pending fallback approval does not execute');
 check(UWNext_Admin::approve($held_id,7),'fallback approval can be granted by human');
-check(code(UWNext_Tools::call('cli_run',array('command'=>$drift_args['command'].' ','approval_id'=>$held_id)),'approval_invalid')&&$ran===$before,'altered fallback arguments do not execute');
+$changed=UWNext_Tools::call('cli_run',array('command'=>$drift_args['command'].' ','approval_id'=>$held_id));
+check(code($changed,'approval_invalid')&&$changed->get_error_data()['approval_status']==='arguments_changed'&&$ran===$before,'altered fallback arguments do not execute with bypass enabled');
+$changed=UWNext_Tools::call('cli_run',array('command'=>'db query "SELECT 1"','approval_id'=>$held_id));
+check(code($changed,'approval_invalid')&&$ran===$before,'approved mutation cannot substitute a read even with bypass on');
 check(!is_wp_error(UWNext_Tools::call('cli_run',$drift_args+array('approval_id'=>$held_id)))&&$ran===$before+1,'fallback approval executes exact statement once');
 check(code(UWNext_Tools::call('cli_run',$drift_args+array('approval_id'=>$held_id)),'approval_invalid')&&$ran===$before+1,'fallback approval cannot replay');
 
@@ -176,10 +220,11 @@ check(!is_wp_error(UWNext_Tools::call('cli_run',array('command'=>'db query "SELE
 foreach(array('declined','expired') as $state){
     $held=UWNext_Tools::call('cli_run',$drift_args);
     $id=$held->get_error_data()['approval_id'];
-    if($state==='declined'){UWNext_Store::consume('approval',$id,UWNext_Store::get('approval',$id));}
+    if($state==='declined'){UWNext_Store::consume('approval',$id,UWNext_Store::get('approval',$id));UWNext_Store::log('cli_run','declined',$id);}
     else{UWNext_Store::$rows['approval'][$id]['expires']=time()-1;}
     $before=$ran;
-    check(code(UWNext_Tools::call('cli_run',$drift_args+array('approval_id'=>$id)),'approval_invalid')&&$ran===$before,"$state fallback approval does not execute");
+    $rejected=UWNext_Tools::call('cli_run',$drift_args+array('approval_id'=>$id));
+    check(code($rejected,'approval_invalid')&&$rejected->get_error_data()['approval_status']===$state&&$ran===$before,"$state fallback approval does not execute and reports exact reason");
 }
 $uncertain=array('command'=>'db query UPDATE wp_posts SET ID=1 /* scope_drift_fixture uncertain_fixture */');
 $id=UWNext_Tools::call('cli_run',$uncertain)->get_error_data()['approval_id'];

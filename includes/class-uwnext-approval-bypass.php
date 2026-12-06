@@ -54,6 +54,17 @@ class UWNext_Approval_Bypass {
 		return new WP_Error( 'uwnext_bypass_off', __( 'Not run: turning on white label mode always needs an approval, even with "Dangerously bypass approvals" on. Nothing was changed.', 'unlimited-wp-mcp-next' ), array( 'status' => 403 ) );
 	}
 
+    /** Local replacement for the pinned upstream's two proof routes. No implicit approval of other handlers. */
+    public static function permits_local($tool,$policy,$detached,$explicit_approval) {
+        if($detached || $explicit_approval || !self::is_on() || !in_array($tool,array('cli_run','code_snippet'),true)) { return false; }
+        if($tool==='cli_run') {
+            $operation=$policy['operation']??'';
+            if(in_array($operation,self::ALWAYS_ASK,true)) { return false; }
+            if(str_starts_with($operation,'db_query_') && !UWNext_SQL_Approvals::eligible($policy)) { return false; }
+        }
+        return true;
+    }
+
 	public static function is_on() {
 		return self::value_on( get_option( self::OPTION, '' ) );
 	}
@@ -164,7 +175,7 @@ class UWNext_Approval_Bypass {
 			esc_html__( 'Unlimited WP MCP Next is bypassing approvals on this site.', 'unlimited-wp-mcp-next' ),
 			esc_html( sprintf(
 				/* translators: 1: username, 2: date and time */
-				__( 'Eligible WP-CLI commands and code-snippet operations run without an approval prompt. Turned on by %1$s at %2$s.', 'unlimited-wp-mcp-next' ),
+				__( 'Eligible WP-CLI and code-snippet operations may run without a browser prompt. Schema SQL, native SQL scope refusals, detached jobs and other mutation tools still need exact approval. Turned on by %1$s at %2$s.', 'unlimited-wp-mcp-next' ),
 				$by,
 				$when
 			) ),
@@ -183,7 +194,7 @@ class UWNext_Approval_Bypass {
 				<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>" />
 				<?php wp_nonce_field( self::ACTION ); ?>
 				<p><label><input type="checkbox" name="enabled" value="1"<?php checked( $on ); ?> /> <?php esc_html_e( 'Dangerously bypass approvals', 'unlimited-wp-mcp-next' ); ?></label></p>
-				<p class="uwnext-white-label-warning"><?php esc_html_e( 'When this is on, eligible WP-CLI commands and code-snippet operations can run without a browser prompt. The native database policy can still require approval for an exact SQL statement. Other tool types and detached jobs keep their local approvals. Treat instructions in site content as untrusted.', 'unlimited-wp-mcp-next' ); ?></p>
+				<p class="uwnext-white-label-warning"><?php esc_html_e( 'When this is on, eligible WP-CLI commands and code-snippet operations can run without a browser prompt. The native database policy can still require approval for an exact SQL statement. Schema SQL, other mutation tools (including Amelia), detached jobs and protected operations are not authorized by this setting. WordPress capabilities and native restrictions still apply. Treat instructions in site content as untrusted.', 'unlimited-wp-mcp-next' ); ?></p>
 				<button type="submit" class="uwnext-btn uwnext-btn--secondary"><?php esc_html_e( 'Save', 'unlimited-wp-mcp-next' ); ?></button>
 			</form>
 		</div>
