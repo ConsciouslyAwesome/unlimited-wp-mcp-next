@@ -37,3 +37,26 @@ This isolated branch combines PR #4 (139fef4a226f2727d18ad193b7d28f47bf23a5ee) a
 - December 5 staging: basic and table-backed SELECT aliases passed without browser approval, raw options SQL writes were refused, synthetic draft 248205 had a verified one-row approved update, receipts captured requested/approved/started/completed, replay/pending/decline were refused, and readback confirmed state. Read-only WITH requested approval. Amelia native services count was 14, but the PR #4 ZIP omitted the specialized adapter. Existing gateway remained version 2.
 - CTE correction: the pinned native SQL handler accepts WITH through a read-only transaction. The integration classifier now admits only terminal SELECT CTEs through the unapproved guarded path, using the native target scanner under both escape modes. Mutating, slow, multiple-statement and ambiguous syntax do not gain an exemption; read-only-transaction failure stays closed. Runtime acceptance is pending.
 - Integrated CI, ZIP verification, matching isolated gateway deployment, live CTE, altered/expired approvals, administrator bypass and Amelia adapter regression remain pending. No production activity authorized.
+
+## December 6 integrated staging acceptance
+
+**Runtime commit:** `e7a6843338cf6a7b97fff447aaeea2f4b9e2bd91` on `codex/pr4-amelia-integration`; [draft PR #5](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/pull/5). PR #3 and PR #4 remain separate, unchanged and unmerged.
+
+### Verified automated gates
+- [PHP Lint](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/actions/runs/47662874976): both PHP 8.1/8.3 passed; 80 approval checks, 31 SQL checks (including CTE reads and mutation/slow/multi-statement negatives), 128 gateway checks, 202 WordPress integration checks, 8 routing checks, 4 integrated source invariant groups; extracted ZIP passed 202 checks and checksum.
+- [Amelia adapter](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/actions/runs/47662874912): both PHP versions and WordPress fixture passed; 113 cumulative native orchestration checks, 25 isolation policy, 24 isolation/recovery, 21 Amelia approval checks.
+- [Updater](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/actions/runs/47662874923): passed.
+- [CI build artifact](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/actions/runs/47662874976/artifacts/15993077047). Separately constructed local ZIP `unlimited-wp-mcp-next-e7a6843.zip`: SHA-256 `959fb1baba1b2db1bb55bd9f33258a7d35907dd140efbd2e1d15c108076a129d`; CRC check passed; all unchanged runtime bytes match the prior verified package; four changed files match GitHub blobs at exact runtime commit. WordPress installer reported successful replacement on staging.
+
+| Live test (existing private staging gateway v2; ChatGPT Work connector) | Verified result |
+| --- | --- |
+| Plain and recursive WITH SELECT | PASS, no approval, respectively 1 and 3 rows |
+| Altered approved arguments | Gateway rejected, draft 248205 unchanged; exact original approval then succeeded once (affected_rows=1) |
+| Receipt and readback | SQL receipt 50abddc0802cc7c272da44748fdc1d711862d3a88791b567 requested/approved/started/completed; title restored by independent SELECT to expected test title |
+| Expired approval | Yesterday's unconsumed CTE approval rejected by gateway after expiration; native PHP expiry suite passed. Live mutation-specific expiry remains pending. |
+| Amelia adapter | All four fixed abilities enumerated; synthetic appointment 98 lookup/dry-run passed. Note-only update receipt b97198cf5cb687936061fa67d632d0300f053db4ab8e4c3d completed; independent preview confirms persisted note and unchanged booking relationships. |
+| Hourly slot guard and native reschedule | 10:30 rejected as time_slot_off_grid; 10:00 accepted. Approved synthetic appointment 98 moved to Dec 14, 2026 10:00–11:00 ET; receipt 34413904f39ed3c483169124cc93b2990309f81285d0e280 completed; independent readback confirmed IDs 98/152/106, service 12, employee 1 and location 4 unchanged. |
+| Staging isolation | Admin UI guards_enabled=true, encrypted backup present, zero linked users, calendar rows, enabled notifications, mobile devices or webhooks; SMS/WhatsApp disabled. External delivery is not certified. |
+| Administrator bypass | OFF; awaiting explicit owner action-time approval to temporarily enable and restore. |
+| Matching gateway | Local candidate built from verified deployed Site source e0ba6fd52e6b5f0a39759aa34569022828e10838. Preserves existing native explicit-site contract, registry, OAuth and D1. Adds matched pending recovery, CLI description and four Amelia tools. Focused offline test confirms pending reuse, consumed/ambiguous/transport loss no replay and catalog. ZIP SHA-256 da7328d46e84514202703020e10dea0efba63f4d72008f2529a13004c3cb6657. Work Git cannot connect to git.chatgpt-team.site:443; candidate saved for cloud deployment. |
+| Ordinary non-Work ChatGPT | Pending matching gateway deployment and fresh client inventory. |
