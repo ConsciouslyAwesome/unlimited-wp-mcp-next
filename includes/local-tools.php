@@ -208,6 +208,14 @@ final class UWNext_Tools {
     }
     public static function request_approval($name,$args,$request) {
         $preview=null;
+        $amelia_ability=(class_exists('UWNext_Amelia')?UWNext_Amelia::ability_operation($name,$args):null);
+        if($amelia_ability!==null) {
+            $native_request=new WP_REST_Request('POST');$native_request->set_body_params($args['input']);
+            $preview=UWNext_Amelia::preview($native_request);if(is_wp_error($preview)){return $preview;}
+        }
+        if(str_starts_with($name,'amelia_')) {
+            $preview=UWNext_Amelia::preview($request);if(is_wp_error($preview)){return $preview;}
+        }
         if(in_array($name,array('draft_theme_publish','delete_draft_theme'),true)) {
             $preview=self::theme_snapshot();if(is_wp_error($preview)){return $preview;}
         }
