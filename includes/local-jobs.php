@@ -58,7 +58,8 @@ final class UWNext_Jobs {
                 ? $cli->run_approved($args['command'],!empty($args['confirm_write']),wp_json_encode($payload['preview']))
                 : $cli->run($args['command'],!empty($args['confirm_write']));
             $failed=is_wp_error($out)||($out instanceof WP_REST_Response&&($out->get_status()>=400||!empty($out->get_data()['exit_code'])));
-            UWNext_Store::log('cli_run',$failed?'failed':'completed',$operation);
+            $previewed=$out instanceof WP_REST_Response && !empty($out->get_data()['preview']);
+            UWNext_Store::log('cli_run',$failed?'failed':($previewed?'previewed':'completed'),$operation);
         } catch(Throwable $error) {
             UWNext_Store::log('cli_run','host_failure',$operation);
         } finally {

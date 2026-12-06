@@ -995,6 +995,13 @@ class UWNext_CLI {
 			return $result;
 		}
 
+		// Only trusted native handler metadata identifies previews, never arbitrary site content.
+		$preview = ! empty( $result['requires_confirmation'] );
+		if ( in_array( $command_key, array( 'plugin update', 'theme update', 'search-replace' ), true ) && 0 === (int) $result['exit_code'] ) {
+			$native_data = json_decode( (string) $result['stdout'], true );
+			$preview = $preview || ( is_array( $native_data ) && true === ( $native_data['dry_run'] ?? false ) );
+		}
+
 		// Append-only audit log for destructive operations. Only writes on the
 		// run_approved path so the audit log records actually-executed destructive
 		// ops, not every command. Refusals of unapprovable targets are logged
@@ -1002,7 +1009,7 @@ class UWNext_CLI {
 		// endpoint is exactly the trail an operator needs, and leaving it out
 		// would make an escalation attempt invisible. Failures are swallowed
 		// inside log_execution.
-		if ( $this->skip_destructive && $destructive && empty( $result['requires_confirmation'] ) ) {
+		if ( $this->skip_destructive && $destructive && ! $preview ) {
 			UWNext_Audit_Log::log_execution( array(
 				'operation'      => $destructive['operation'],
 				'command'        => 'wp ' . $command_key,
@@ -1030,6 +1037,12 @@ class UWNext_CLI {
 			'execution_time_ms' => $elapsed,
 		);
 
+		if ( $preview ) {
+			$response['result_type'] = 'preview';
+			$response['preview'] = true;
+			$response['mutation_performed'] = false;
+			$response['preview_message'] = 'Preview only. No mutation was performed.';
+		}
 		if ( ! empty( $result['requires_confirmation'] ) ) {
 			$response['requires_confirmation'] = true;
 			$response['message']               = $result['message'];

@@ -200,7 +200,11 @@ for(const change of ['site','tool','arguments','expired','used','tampered','disa
   if(change==='changed-canonical') e.DB.sql.prepare('UPDATE sites SET canonical_url=? WHERE site_id=?').run('https://another-public-site.com',B.site_id);
   if(change==='user') who='other';
   globalThis.fetch=()=>assert.fail('Rejected approval must never reach WordPress');
-  assert.ok((await rpc(e,name,args,who)).body.error);
+  const rejection=(await rpc(e,name,args,who)).body.error;
+  assert.ok(rejection);
+  if(change==='expired') assert.match(rejection.message,/expired.*fresh approval/i);
+  if(change==='used') assert.match(rejection.message,/consumed.*receipt/i);
+  if(change==='arguments'||change==='tool') assert.match(rejection.message,/arguments or tool changed/i);
 });
 test('matching local approval forwarded once; reuse rejected; no automatic retry',async()=>{
   const e=await env();await issue(e);let count=0;

@@ -314,7 +314,11 @@ async function compatibilityCall(env,user,operation,origin) {
   for(const k of Object.keys(operation.args))if(k==='approval_id'||!Object.hasOwn(def.inputSchema.properties,k))throw new Denied('Unknown handler argument: '+k);
   const key=await hash(stable([user,site.site_id,c.credential_id,operation.name,operation.args]));
   const scope={...credentialScope(user,site,c.credential_id),request_hash:key};
-  const pending=write?await first(env,'SELECT * FROM compat_pending WHERE request_hash=? AND expires_at>?',key,Date.now()):null;
+  const pending=write?await first(env,'SELECT * FROM compat_pending WHERE request_hash=?',key):null;
+  if(pending&&pending.expires_at<=Date.now()) {
+    await run(env,'DELETE FROM compat_pending WHERE request_hash=? AND expires_at<=?',key,Date.now());
+    throw new Denied('The prior approval expired. Nothing was forwarded. Request a fresh approval for the intended operation.',-32009);
+  }
   const approval=pending?(await open(env,pending.approval_ciphertext,pending.approval_iv,scope)).approval_id:undefined;
   const result=await call(env,user,operation.name,{site:site.site_id,...operation.args,...(approval?{approval_id:approval}:{})},origin);
   const required=approvalPayload(result.body);

@@ -87,6 +87,16 @@ test('public schemas do not require native approval IDs; encrypted exact-call ha
   phase='approved';const out=await rpc(env,'edit_file',{new_content:'new',old_content:'old',path:'style.css',site_url:A.canonical_url});assert.equal(out.result.isError,false);assert.equal(count,3);
   assert.equal(env.DB.sql.prepare('SELECT count(*) AS n FROM compat_pending').get().n,0);assert.equal(env.DB.sql.prepare('SELECT used FROM approval_scopes').get().used,1);
 });
+test('expired compatibility handoff refuses without forwarding or silently requesting a new approval',async()=>{
+  const env=await environment(),args={site_url:A.canonical_url,path:'style.css',old_content:'old',new_content:'new'};
+  globalThis.fetch=async()=>required();
+  await rpc(env,'edit_file',args);
+  env.DB.sql.exec('UPDATE compat_pending SET expires_at=1');
+  globalThis.fetch=()=>assert.fail('Expired request must not reach WordPress');
+  const res=await rpc(env,'edit_file',args);
+  assert.match(res.error.message,/expired.*nothing was forwarded/i);
+  assert.equal(env.DB.sql.prepare('SELECT count(*) AS n FROM compat_pending').get().n,0);
+});
 test('native approval handoff preserves only a correlated pending reply',async()=>{
   for(const reply of ['pending','invalid','unmatched']){
     const env=await environment(),args={site:A.alias,path:'style.css',old_content:'old',new_content:'new'};

@@ -255,7 +255,8 @@ final class UWNext_Amelia {
             if (is_wp_error($grid)) { return $grid; }
             if (!$grid) { return self::error('time_slot_off_grid','Choose a start offered by the native administrator slot grid. No change was made.'); }
         }
-        $preview=array('before'=>self::summary($old,$container),'after'=>self::summary($candidate,$container),
+        $preview=array('result_type'=>'preview','preview'=>true,'mutation_performed'=>false,'preview_message'=>'Preview only. No appointment mutation was performed.',
+            'before'=>self::summary($old,$container),'after'=>self::summary($candidate,$container),
             'notify_participants'=>true,'internal_notes_changed'=>array_key_exists('internalNotes',$fields) && ($fields['internalNotes']!==($raw['internalNotes']??null)),
             'affected_bookings'=>self::summary($old,$container)['bookings'],'availability'=>'available');
         return array('old'=>$raw,'expected'=>$target,'fields'=>$fields,'preview'=>$preview,'scheduling_changed'=>$schedulingChanged);

@@ -98,6 +98,7 @@ try {
     reset_native();check(UWNext_Amelia::supported(),'Inspected profile enabled');
     $args=change_args();$preview=UWNext_Amelia::handle('preview-appointment',$args);
     check($mutations===0 && $emissions===0,'Preview has no writes or events');
+    check(($preview['result_type']??'')==='preview'&&($preview['preview']??false)===true&&($preview['mutation_performed']??true)===false,'Amelia preview is explicitly labeled non-mutating');
     check(count($preview['affected_bookings'])===1,'Single preview identifies affected booking');
     check($preview['after']['start_utc']==='2026-12-07T14:00:00+00:00','Preview UTC verified');
     check($preview['after']['buffer_after_seconds']===900,'Preview preserves native buffer');

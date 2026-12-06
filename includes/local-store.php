@@ -57,9 +57,19 @@ PRIMARY KEY  (id)
         return $value;
     }
     public static function digest($tool,$args) { return hash('sha256',wp_json_encode(self::canonical(array('site'=>site_url(),'tool'=>$tool,'args'=>$args)))); }
-    public static function log($operation,$status,$op='',$connection=null) {
+    public static function log($operation,$status,$op='',$connection=null,$user=null) {
         global $wpdb;
-        return false!==$wpdb->insert($wpdb->prefix.'uwnext_events',array('created'=>time(),'user_id'=>get_current_user_id(),'connection'=>substr($connection??UWNext_Auth::$connection,0,100),'operation'=>substr($operation,0,100),'op_id'=>substr($op,0,64),'status'=>substr($status,0,40)));
+        return false!==$wpdb->insert($wpdb->prefix.'uwnext_events',array('created'=>time(),'user_id'=>$user??get_current_user_id(),'connection'=>substr($connection??UWNext_Auth::$connection,0,100),'operation'=>substr($operation,0,100),'op_id'=>substr($op,0,64),'status'=>substr($status,0,40)));
+    }
+    /** Status only, scoped to the authenticated owner and (for MCP) exact connection. */
+    public static function approval_history($id,$user,$connection=null) {
+        global $wpdb;
+        if(!is_string($id) || !preg_match('/^[a-f0-9]{48}$/D',$id)) { return ''; }
+        $sql="SELECT status FROM {$wpdb->prefix}uwnext_events WHERE op_id=%s AND user_id=%d";
+        $params=array($id,$user);
+        if($connection!==null) { $sql.=" AND connection=%s";$params[]=$connection; }
+        $sql.=" ORDER BY id DESC LIMIT 1";
+        return (string)$wpdb->get_var($wpdb->prepare($sql,...$params));
     }
     public static function recent($limit=50) {
         global $wpdb; return $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}uwnext_events ORDER BY id DESC LIMIT %d",min(200,max(1,$limit))),ARRAY_A);
@@ -68,7 +78,15 @@ PRIMARY KEY  (id)
         global $wpdb;
         $days=max(1,min(365,(int)get_option('uwnext_retention_days',30)));
         $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}uwnext_events WHERE created < %d",time()-DAY_IN_SECONDS*$days));
-        foreach(array('approval','sql_session','code','access','refresh','spent_refresh') as $kind) { foreach(self::records($kind) as $key=>$row) { if(isset($row['expires']) && $row['expires']<time()) { delete_option($key); } } }
+        foreach(array('approval','sql_session','code','access','refresh','spent_refresh') as $kind) {
+            foreach(self::records($kind) as $key=>$row) {
+                if(!isset($row['expires']) || $row['expires']>time()) { continue; }
+                if($kind==='approval') {
+                    // Compare-and-delete prevents cleanup from deleting a concurrently changed row.
+                    if(self::consume('approval',$row['id'],$row)) { self::log($row['tool'],'expired',$row['id'],$row['connection'],$row['user']); }
+                } else { delete_option($key); }
+            }
+        }
     }
 }
 /** Compatibility adapter: upstream raw command/result logging is deliberately omitted. */
