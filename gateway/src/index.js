@@ -271,6 +271,10 @@ async function call(env,user,name,input,origin) {
   try { result=await upstream(site,token.token,name,{...args,...(approval?{approval_id:approval}:{})},token.routing); }
   catch(error) { if(name==='site_info')await observe(env,user,site,c.credential_id,{state:'failing',reason:'site_read_transport_failed'},readObserved);throw error; }
   if(name==='site_info') await observe(env,user,site,c.credential_id,verifySiteRead(result,site),readObserved);
+  if(approval && result.identity_matched && nativeError(result.body)==='approval_pending') {
+    // A matched WordPress reply confirms the exact call stopped before execution.
+    await run(env,'UPDATE approval_scopes SET used=0 WHERE approval_hash=? AND user_id=? AND site_id=? AND credential_id=? AND used=1',await hash(approval),user,site.site_id,c.credential_id);
+  }
   const required=approvalPayload(result.body);
   if(required) {
     if(!write||approval) throw new Denied('Unexpected approval response.',-32009);
@@ -308,7 +312,11 @@ async function compatibilityCall(env,user,operation,origin) {
   for(const k of Object.keys(operation.args))if(k==='approval_id'||!Object.hasOwn(def.inputSchema.properties,k))throw new Denied('Unknown handler argument: '+k);
   const key=await hash(stable([user,site.site_id,c.credential_id,operation.name,operation.args]));
   const scope={...credentialScope(user,site,c.credential_id),request_hash:key};
-  const pending=write?await first(env,'SELECT * FROM compat_pending WHERE request_hash=? AND expires_at>?',key,Date.now()):null;
+  const pending=write?await first(env,'SELECT * FROM compat_pending WHERE request_hash=?',key):null;
+  if(pending&&pending.expires_at<=Date.now()) {
+    await run(env,'DELETE FROM compat_pending WHERE request_hash=? AND expires_at<=?',key,Date.now());
+    throw new Denied('The prior approval expired. Nothing was forwarded. Request a fresh approval for the intended operation.',-32009);
+  }
   const approval=pending?(await open(env,pending.approval_ciphertext,pending.approval_iv,scope)).approval_id:undefined;
   const result=await call(env,user,operation.name,{site:site.site_id,...operation.args,...(approval?{approval_id:approval}:{})},origin);
   const required=approvalPayload(result.body);
@@ -316,12 +324,8 @@ async function compatibilityCall(env,user,operation,origin) {
     const encrypted=await seal(env,{approval_id:required.payload.approval_id},scope);
     await run(env,'INSERT INTO compat_pending(request_hash,approval_ciphertext,approval_iv,expires_at) VALUES(?,?,?,?) ON CONFLICT(request_hash) DO UPDATE SET approval_ciphertext=excluded.approval_ciphertext,approval_iv=excluded.approval_iv,expires_at=excluded.expires_at',key,encrypted.ciphertext,encrypted.iv,Number(required.payload.expires)*1000);
     required.replace(required.payload,'Review this operation in WordPress. After approving, repeat the same '+operation.publicName+' call with the same arguments.');
-  } else if(approval) {
-    if(nativeError(result.body)==='approval_invalid') {
-      // WordPress conclusively refused before execution (e.g. browser approval still pending).
-      // Restore only this exact local scope; never retry a request or an uncertain result.
-      await run(env,'UPDATE approval_scopes SET used=0 WHERE approval_hash=? AND user_id=? AND site_id=? AND credential_id=? AND used=1',await hash(approval),user,site.site_id,c.credential_id);
-    }else await run(env,'DELETE FROM compat_pending WHERE request_hash=?',key);
+  } else if(approval && (!result.identity_matched || nativeError(result.body)!=='approval_pending')) {
+    await run(env,'DELETE FROM compat_pending WHERE request_hash=?',key);
   }
   return result;
 }

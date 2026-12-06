@@ -75,6 +75,17 @@ check(in_array('completed',array_column($receipt,'status'),true),'completed oper
 $other=UWNext_Auth::create_connection($admin->ID,'Other local connection');
 $other_token=UWNext_Auth::issue($other,'manual',false)['access_token'];
 check(data(tool('operation_receipt',array('operation_id'=>$aid),$other_token))===array(),'same-user different-connection receipt isolation');
+// A scoped historical reason must survive atomic removal of an expired approval.
+$expiry_args=array('command'=>'option get blogname');
+$expiry_gate=data(tool('cli_run',$expiry_args));$expiry_id=$expiry_gate['data']['approval_id'];
+$expiry_row=UWNext_Store::get('approval',$expiry_id);
+check(UWNext_Store::consume('approval',$expiry_id,$expiry_row),'fixture removes pending row to simulate passage of time');
+$expiry_row['expires']=time()-1;UWNext_Store::put('approval',$expiry_id,$expiry_row);
+UWNext_Store::cleanup();
+$expiry_args['approval_id']=$expiry_id;$expired=data(tool('cli_run',$expiry_args));
+check(($expired['data']['approval_status']??'')==='expired','cleaned-up approval reports expired for originating connection');
+$foreign=data(tool('cli_run',$expiry_args,$other_token));
+check(($foreign['data']['approval_status']??'')==='invalid','foreign connection cannot learn terminal approval status');
 UWNext_Auth::revoke($other);
 check(rpc('tools/list',array(),$other_token)->get_status()===401,'revoked local connection refused');
 // Restore the main request's authentication context before direct helper calls.
@@ -95,12 +106,10 @@ check(!in_array('op_proof_v2',data(tool('site_info'))['features'],true),'site in
 check(!UWNext_Tools::executing(),'execution context resets after fixture writes');
 check($network===0,'expanded integration performs zero outbound HTTP requests');
 $sql_args=array('command'=>'db query "SELECT 1 AS fixture_value"');
-$sql_gate=data(tool('cli_run',$sql_args));
-check(($sql_gate['code']??'')==='approval_required','raw SQL now reaches own exact-operation approval');
-$sql_id=$sql_gate['data']['approval_id']??'';
-check(UWNext_Admin::approve($sql_id,$admin->ID),'fixture browser approves SQL read');
-$sql_args['approval_id']=$sql_id;$sql_result=tool('cli_run',$sql_args);
-check(empty($sql_result['result']['isError'])&&str_contains(data($sql_result)['stdout']??'','fixture_value'),'approved SQL read executes through retained native handler');
+$sql_result=tool('cli_run',$sql_args);
+check(empty($sql_result['result']['isError'])&&str_contains(data($sql_result)['stdout']??'','fixture_value'),'plain SQL read executes without browser approval through retained native handler');
+$alias_result=tool('cli_run',array('command'=>'db query "SELECT 1 AS uwnext_fixture"'));
+check(empty($alias_result['result']['isError'])&&str_contains(data($alias_result)['stdout']??'','uwnext_fixture'),'literal SELECT accepts an alias that resembles plugin state');
 foreach(array('db query "DELETE FROM {prefix}options"','db query "DROP TABLE {prefix}users"','db query "UPDATE {prefix}usermeta SET meta_value=1"','db query "DELETE FROM {prefix}uwnext_events"','option get uwnext_write_lock','option update uwmcp_write_lock fake') as $command) {
     $value=data(tool('cli_run',array('command'=>$command)));
     check(isset($value['code'])&&$value['code']!=='approval_required','protected SQL/CLI state refused before approval');
@@ -117,6 +126,8 @@ check(($sql_write_gate['code']??'')==='approval_required','SQL row mutation requ
 check($wpdb->get_var("SELECT value FROM {$wpdb->prefix}migration_fixture WHERE id=1")==='before','SQL preview does not mutate fixture row');
 $sql_write_id=$sql_write_gate['data']['approval_id']??'';
 check(UWNext_Admin::approve($sql_write_id,$admin->ID),'fixture browser approves exact SQL mutation');
+$sql_receipt=data(tool('operation_receipt',array('operation_id'=>$sql_write_id)));
+check(in_array('approved',array_column($sql_receipt,'status'),true),'browser approval is visible to the requesting connection');
 $sql_write_args['approval_id']=$sql_write_id;$sql_write_result=tool('cli_run',$sql_write_args);
 check(empty($sql_write_result['result']['isError'])&&$wpdb->get_var("SELECT value FROM {$wpdb->prefix}migration_fixture WHERE id=1")==='after','approved SQL mutation executes native handler');
 $dry_args=array('command'=>'search-replace Changed Replaced {prefix}posts --dry-run');
@@ -124,6 +135,10 @@ $dry_gate=data(tool('cli_run',$dry_args));$dry_id=$dry_gate['data']['approval_id
 check(UWNext_Admin::approve($dry_id,$admin->ID),'fixture browser approves search-replace dry run');
 $dry_args['approval_id']=$dry_id;$dry_result=tool('cli_run',$dry_args);
 check(empty($dry_result['result']['isError'])&&get_post($fixture_post_id)->post_title==='Changed fixture','native search-replace dry run leaves content unchanged');
+$dry_data=data($dry_result);
+check(($dry_data['result_type']??'')==='preview'&&($dry_data['preview']??false)===true&&($dry_data['mutation_performed']??true)===false,'CLI dry run is explicitly a non-mutating preview');
+check(UWNext_Store::approval_history($dry_id,$admin->ID)==='previewed','dry-run receipt is previewed, not completed mutation');
+check(($dry_gate['data']['preview']??false)===true&&($dry_gate['data']['mutation_performed']??true)===false,'approval request is labeled a non-mutating preview');
 $job_args=array('command'=>'db query "UPDATE {prefix}migration_fixture SET value=\'background\' WHERE id=1"','detach'=>true);
 $job_gate=data(tool('cli_run',$job_args));$job_id=$job_gate['data']['approval_id']??'';
 check(($job_gate['code']??'')==='approval_required'&&UWNext_Admin::approve($job_id,$admin->ID),'detached command requires exact fixture approval');

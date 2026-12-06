@@ -37,6 +37,8 @@ for(const [label,path,pretty,homePath]of [
   const command={site_url:site,command:'post list --format=json'};
   const approval=await rpc(e,'run_wp_cli',command),required=JSON.parse(approval.result.content[0].text);assert.equal(required.code,'approval_required');
   assert.equal(new URL(required.data.approval_url).pathname,path+'/wp-admin/admin.php');
+  const pending=await rpc(e,'run_wp_cli',command);
+  assert.equal(JSON.parse(pending.result.content[0].text).code,'approval_pending');
   assert.equal(wordpress('approve',{approval_id:required.data.approval_id}).body.approved,true);
   const executed=await rpc(e,'run_wp_cli',command);assert.equal(executed.result.isError,false,JSON.stringify(executed));
   e.DB.sql.exec('UPDATE oauth_connections SET expires_at=1');

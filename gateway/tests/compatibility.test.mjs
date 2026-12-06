@@ -80,12 +80,35 @@ test('public site_url resolves only an existing user-owned registered site and p
 });
 test('public schemas do not require native approval IDs; encrypted exact-call handoff resumes explicitly',async()=>{
   const env=await environment();const args={site_url:A.canonical_url,path:'style.css',old_content:'old',new_content:'new'};let phase='request',count=0;
-  globalThis.fetch=async(url,init)=>{count++;const q=JSON.parse(init.body);assert.equal(q.params.name,'file_edit');if(phase==='request'){assert.equal(q.params.arguments.approval_id,undefined);return required();}assert.equal(q.params.arguments.approval_id,approval);if(phase==='pending')return response({result:{isError:true,content:[{type:'text',text:JSON.stringify({code:'approval_invalid'})}]}});return success();};
+  globalThis.fetch=async(url,init)=>{count++;const q=JSON.parse(init.body);assert.equal(q.params.name,'file_edit');if(phase==='request'){assert.equal(q.params.arguments.approval_id,undefined);return required();}assert.equal(q.params.arguments.approval_id,approval);if(phase==='pending')return response({jsonrpc:'2.0',id:q.id,result:{isError:true,content:[{type:'text',text:JSON.stringify({code:'approval_pending'})}]}});return success();};
   const first=await rpc(env,'edit_file',args);assert.ok(first.result.isError);
   const row=env.DB.sql.prepare('SELECT * FROM compat_pending').get();assert.ok(row);assert.ok(!JSON.stringify(row).includes(approval));
   phase='pending';await rpc(env,'edit_file',args);assert.equal(env.DB.sql.prepare('SELECT used FROM approval_scopes').get().used,0);
   phase='approved';const out=await rpc(env,'edit_file',{new_content:'new',old_content:'old',path:'style.css',site_url:A.canonical_url});assert.equal(out.result.isError,false);assert.equal(count,3);
   assert.equal(env.DB.sql.prepare('SELECT count(*) AS n FROM compat_pending').get().n,0);assert.equal(env.DB.sql.prepare('SELECT used FROM approval_scopes').get().used,1);
+});
+test('expired compatibility handoff refuses without forwarding or silently requesting a new approval',async()=>{
+  const env=await environment(),args={site_url:A.canonical_url,path:'style.css',old_content:'old',new_content:'new'};
+  globalThis.fetch=async()=>required();
+  await rpc(env,'edit_file',args);
+  env.DB.sql.exec('UPDATE compat_pending SET expires_at=1');
+  globalThis.fetch=()=>assert.fail('Expired request must not reach WordPress');
+  const res=await rpc(env,'edit_file',args);
+  assert.match(res.error.message,/expired.*nothing was forwarded/i);
+  assert.equal(env.DB.sql.prepare('SELECT count(*) AS n FROM compat_pending').get().n,0);
+});
+test('native approval handoff preserves only a correlated pending reply',async()=>{
+  for(const reply of ['pending','invalid','unmatched']){
+    const env=await environment(),args={site:A.alias,path:'style.css',old_content:'old',new_content:'new'};
+    globalThis.fetch=async()=>required();
+    await rpc(env,'file_edit',args);
+    globalThis.fetch=async(_url,init)=>{
+      const {id}=JSON.parse(init.body);
+      return response({jsonrpc:'2.0',id:reply==='unmatched'?'unmatched':id,result:{isError:true,content:[{type:'text',text:JSON.stringify({code:reply==='invalid'?'approval_invalid':'approval_pending'})}]}});
+    };
+    await rpc(env,'file_edit',{...args,approval_id:approval});
+    assert.equal(env.DB.sql.prepare('SELECT used FROM approval_scopes').get().used,reply==='pending'?0:1,reply);
+  }
 });
 test('REST parameters cannot replace the public target or inject an approval identifier',async()=>{
   const env=await environment();globalThis.fetch=()=>assert.fail('No forwarding');

@@ -37,5 +37,13 @@ export async function consumeApproval(env,user,site,name,args,c,id) {
   if(typeof id!=='string'||!/^[a-f0-9]{48}$/.test(id)) throw new Denied('Invalid approval.',-32009);
   // Exact scope checks and one-use consumption occur atomically before any network request.
   const result=await run(env,`UPDATE approval_scopes SET used=1 WHERE approval_hash=? AND user_id=? AND site_id=? AND canonical_url=? AND tool_name=? AND arguments_hash=? AND credential_id=? AND expires_at>? AND used=0`,await hash(id),user,site.site_id,site.canonical_url,name,await hash(stable(args)),c.credential_id,Date.now());
-  if(result.meta?.changes!==1) throw new Denied('Approval is expired, used, unknown, or belongs to another site, user, connection, tool or argument set.',-32009);
+  if(result.meta?.changes!==1) {
+    const scoped=await first(env,'SELECT expires_at,used,tool_name,arguments_hash FROM approval_scopes WHERE approval_hash=? AND user_id=? AND site_id=? AND canonical_url=? AND credential_id=?',await hash(id),user,site.site_id,site.canonical_url,c.credential_id);
+    if(scoped) {
+      if(scoped.tool_name!==name||scoped.arguments_hash!==await hash(stable(args))) throw new Denied('Approval arguments or tool changed. Nothing was forwarded. Repeat the original exact call or request a fresh approval.',-32009);
+      if(scoped.used) throw new Denied('Approval already consumed or execution outcome uncertain. Inspect its receipt and current state; do not replay.',-32009);
+      if(scoped.expires_at<=Date.now()) throw new Denied('Approval expired. Request a fresh approval; nothing was forwarded.',-32009);
+    }
+    throw new Denied('Approval unavailable or invalid for this site, user or connection. Inspect any existing receipt before requesting a fresh approval.',-32009);
+  }
 }
