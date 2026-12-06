@@ -29,3 +29,11 @@ The deployed staging connector recorded the baseline constant SELECT as `approva
 - [ ] Complete synthetic browser approval, write, independent readback, decline, expiry, alteration, replay and uncertainty checks.
 - [ ] Repeat with the ordinary ChatGPT connector and record user-visible tool calls and WordPress receipts.
 - [ ] Record deviations and open cases before requesting any release decision. Production is outside this acceptance run.
+
+## Integration branch — December 6, 2026
+
+This isolated branch combines PR #4 (139fef4a226f2727d18ad193b7d28f47bf23a5ee) and the specialized Amelia changes from PR #3 (d328f62312f77b1c91bae9d54f7b6822ea47f7b7). Neither existing branch is merged or modified.
+
+- December 5 staging: basic and table-backed SELECT aliases passed without browser approval, raw options SQL writes were refused, synthetic draft 248205 had a verified one-row approved update, receipts captured requested/approved/started/completed, replay/pending/decline were refused, and readback confirmed state. Read-only WITH requested approval. Amelia native services count was 14, but the PR #4 ZIP omitted the specialized adapter. Existing gateway remained version 2.
+- CTE correction: the pinned native SQL handler accepts WITH through a read-only transaction. The integration classifier now admits only terminal SELECT CTEs through the unapproved guarded path, using the native target scanner under both escape modes. Mutating, slow, multiple-statement and ambiguous syntax do not gain an exemption; read-only-transaction failure stays closed. Runtime acceptance is pending.
+- Integrated CI, ZIP verification, matching isolated gateway deployment, live CTE, altered/expired approvals, administrator bypass and Amelia adapter regression remain pending. No production activity authorized.

@@ -67,8 +67,17 @@ class UWNext_CLI {
     /** Only release reads that the native handler can safely run without approval. */
     public function uwnext_is_read_query($preview) {
         $sql=$this->db_query_raw;
-        return $preview===null && is_string($sql) && !$this->sql_has_second_statement($sql)
-            && $this->sql_verdict($sql)[0]==='read' && $this->sql_legacy_read($sql);
+        if($preview!==null || !is_string($sql) || $this->sql_has_second_statement($sql)) { return false; }
+        $verdict=$this->sql_verdict($sql);
+        if($verdict[0]!=='read') { return false; }
+        if($this->sql_legacy_read($sql)) { return true; }
+        // CTEs can end in a write. Reuse the native target parser in both SQL
+        // escape modes and allow only a terminal SELECT through the unapproved
+        // native handler. It requires a core wpdb read-only transaction;
+        // failure to establish that transaction must never permit a write.
+        return $verdict[1]==='WITH'
+            && $this->sql_write_target_zone($this->sql_identifier_tokens($sql,true))===array()
+            && $this->sql_write_target_zone($this->sql_identifier_tokens($sql,false))===array();
     }
 
 	use UWNext_CLI_Parse;
