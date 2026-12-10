@@ -15,7 +15,7 @@ export const AMELIA_TOOLS=[
   ['update_appointment',false,{...mutation,...assignment,internal_notes:{type:'string',maxLength:10000},dry_run:{type:'boolean',default:true}},['appointment_id','expected_state']],
 ].map(([suffix,read,properties,required])=>({
   name:'amelia_'+suffix,
-  description:'Amelia 9.10 '+suffix.replaceAll('_',' ')+'. Target a registered site explicitly. Retrieve expected_state before previewing or editing. Time, internal notes, employee and location changes are supported for verified single-booking profiles. Linked external meeting transfers require separate acceptance. notify_participants=false is rejected because Amelia may notify employees. Unsupported installations reject the operation. '+(read?'Read operation.':'Requires exact-operation WordPress browser approval; inspect the receipt after uncertainty.'),
+  description:'Amelia 9.10 / 9.11 '+suffix.replaceAll('_',' ')+'. Target a registered site explicitly. Retrieve expected_state before previewing or editing. Time, internal notes, employee and location changes are supported for verified single-booking profiles. Linked external meeting transfers require separate acceptance. notify_participants=false is rejected because Amelia may notify employees. Unsupported installations reject the operation. '+(read?'Read operation.':'Requires exact-operation WordPress browser approval; inspect the receipt after uncertainty.'),
   inputSchema:{type:'object',properties:{...properties,...(read?{}:{approval_id:{type:'string',pattern:'^[a-f0-9]{48}$'}})},required,additionalProperties:false},
   annotations:{readOnlyHint:read,destructiveHint:!read,idempotentHint:read,openWorldHint:true},
 }));

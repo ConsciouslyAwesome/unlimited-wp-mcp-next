@@ -3,12 +3,17 @@
 defined('ABSPATH') || exit;
 
 final class UWNext_Amelia {
-    const PROFILE = '9.10';
+    const PROFILES = array('9.10','9.11');
     const PREFIX = 'AmeliaBooking\\Application\\Commands\\Booking\\Appointment\\';
 
     public static function supported() {
-        return defined('AMELIA_VERSION') && AMELIA_VERSION === self::PROFILE
-            && defined('AMELIA_PATH') && class_exists(self::PREFIX.'UpdateAppointmentCommand');
+        if (!defined('AMELIA_VERSION') || !in_array(AMELIA_VERSION,self::PROFILES,true) || !defined('AMELIA_PATH')) { return false; }
+        // Preserve the existing 9.10 profile. 9.11 additionally requires every fixed native command.
+        if (AMELIA_VERSION === '9.10') { return class_exists(self::PREFIX.'UpdateAppointmentCommand'); }
+        foreach (array('GetAppointment','GetTimeSlots','UpdateAppointment','UpdateAppointmentNote') as $name) {
+            if (!class_exists(self::PREFIX.$name.'Command')) { return false; }
+        }
+        return true;
     }
 
     public static function register() {
@@ -72,7 +77,7 @@ final class UWNext_Amelia {
             unset($property);
             wp_register_ability('uwnext-amelia/'.$operation,array(
                 'label'=>ucwords(str_replace('-',' ',$operation)),
-                'description'=>'Amelia 9.10 native adapter. Use ability_run through Unlimited Next. Mutations require exact approval and expected_state; dry_run defaults true.',
+                'description'=>'Amelia 9.10 / 9.11 native adapter. Use ability_run through Unlimited Next. Mutations require exact approval and expected_state; dry_run defaults true.',
                 'category'=>'uwnext-amelia',
                 'input_schema'=>array('type'=>'object','properties'=>$properties,'required'=>$required,'additionalProperties'=>false),
                 'permission_callback'=>array(__CLASS__,'permission'),
@@ -194,7 +199,19 @@ final class UWNext_Amelia {
             return self::error('slot_grid_unverified','Amelia could not verify the administrator slot grid. No change was made.');
         }
         $data=$result->getData();
-        return isset($data['slots'][$start->format('Y-m-d')][$start->format('H:i')]);
+        $slots=$data['slots'][$start->format('Y-m-d')][$start->format('H:i')]??null;
+        if (AMELIA_VERSION === '9.10') { return isset($slots); }
+        // The inspected 9.11 unstructured response contains [providerId, locationId|null] tuples.
+        // A time key alone is insufficient: filters or an unexpected payload can leave a different provider/location.
+        if (!is_array($slots)) { return false; }
+        foreach ($slots as $slot) {
+            if (!is_array($slot) || !array_key_exists(0,$slot) || !array_key_exists(1,$slot)) { continue; }
+            $provider=$slot[0];$location=$slot[1];
+            if ((!is_int($provider) && !(is_string($provider)&&ctype_digit($provider))) ||
+                ($location!==null && !is_int($location) && !(is_string($location)&&ctype_digit($location)))) { continue; }
+            if ((int)$provider===(int)$raw['providerId'] && (int)($location??0)===(int)($raw['locationId']??0)) { return true; }
+        }
+        return false;
     }
 
     private static function prepare($request,$container) {
@@ -206,7 +223,7 @@ final class UWNext_Amelia {
             return self::error('unsupported_appointment_status','Only approved or pending appointments can be edited.');
         }
         if ($request['notify_participants'] === false) {
-            return self::error('unsupported_notification_policy','Amelia 9.10 may still notify employees when participant notifications are disabled. No change was made.');
+            return self::error('unsupported_notification_policy','Amelia may still notify employees when participant notifications are disabled. No change was made.');
         }
         // Preserve every booking and server-owned field; never accept a replacement payload from the client.
         $fields=array_intersect_key($raw,array_flip(array('id','bookings','bookingStart','notifyParticipants','createPaymentLinks','internalNotes','serviceId','providerId','locationId','lessonSpace')));

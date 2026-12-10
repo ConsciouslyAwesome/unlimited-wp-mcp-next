@@ -5,7 +5,7 @@ class NativeResult {
     const RESULT_SUCCESS='success';
     function __construct(public $result='success') {}
     function getResult() { return $this->result; }
-    function getData() { return array('slots'=>array('2026-12-07'=>array('09:00'=>array(array(1,4))),'2026-12-11'=>array('09:00'=>array(array(1,4))))); }
+    function getData() { $tuples=$GLOBALS['slotTuples']??array(array($GLOBALS['expectedProvider'],$GLOBALS['expectedLocation'])); return array('slots'=>array('2026-12-07'=>array('09:00'=>$tuples),'2026-12-11'=>array('09:00'=>$tuples))); }
 }
 class NativeCommand {
     public $fields=array();
@@ -82,14 +82,14 @@ function current_user_can(...$args) { return $GLOBALS['wpPermission']; }
 $root=sys_get_temp_dir().'/uwnext-amelia-'.bin2hex(random_bytes(6));
 mkdir($root.'/src/Infrastructure/ContainerConfig',0777,true);
 file_put_contents($root.'/src/Infrastructure/ContainerConfig/container.php','<?php return new NativeContainer();');
-define('AMELIA_PATH',$root);define('AMELIA_VERSION','9.10');
+define('AMELIA_PATH',$root);define('AMELIA_VERSION',($argv[1]??'')==='9.11'?'9.11':'9.10');
 function reset_native() {
     $GLOBALS['raw']=array('id'=>102,'bookingStart'=>'2026-12-11 09:00:00','bookingEnd'=>'2026-12-11 10:00:00','internalNotes'=>'original',
         'serviceId'=>12,'providerId'=>1,'locationId'=>4,'status'=>'approved','notifyParticipants'=>true,'bookings'=>array(
             array('id'=>6,'customerId'=>7,'status'=>'approved','duration'=>3600)));
     foreach(array('available','nativePermission','wpPermission','executing') as $key) $GLOBALS[$key]=true;
     foreach(array('partial','tamper','eventFailure','race') as $key) $GLOBALS[$key]=false;
-    $GLOBALS['expectedProvider']=1;$GLOBALS['expectedLocation']=4;
+    $GLOBALS['expectedProvider']=1;$GLOBALS['expectedLocation']=4;$GLOBALS['slotTuples']=null;
     $GLOBALS['mutations']=$GLOBALS['emissions']=0;$GLOBALS['site']='https://fixture.test';
 }
 function lookup() { return UWNext_Amelia::handle('get-appointment',array('appointment_id'=>102)); }
@@ -129,6 +129,15 @@ try {
         $out=UWNext_Amelia::handle('reschedule-appointment',$args);
         check(is_wp_error($out) && in_array($out->get_error_code(),array('amelia_operation_uncertain','amelia_verification_uncertain'),true),'Uncertain failure '.$failure);
         check($mutations===1,'No automatic retry '.$failure);
+    }
+    if (AMELIA_VERSION==='9.11') {
+        foreach (array(array(),array(array(9,4)),array(array(1,9)),array(array(1)),array(array('1x',4))) as $tuples) {
+            reset_native();$args=change_args();$slotTuples=$tuples;
+            $out=UWNext_Amelia::handle('reschedule-appointment',$args);
+            check(is_wp_error($out)&&$out->get_error_code()==='time_slot_off_grid'&&$mutations===0,'9.11 refuses missing, mismatched or malformed slot tuple');
+        }
+        reset_native();$args=change_args();$slotTuples=array(array(9,4),array('1','4'));
+        check(!is_wp_error(UWNext_Amelia::handle('preview-appointment',$args))&&$mutations===0,'9.11 accepts exact numeric provider/location tuple');
     }
     reset_native();$args=change_args();$args['new_start']='2026-12-07 09:30';
     $out=UWNext_Amelia::handle('reschedule-appointment',$args);
