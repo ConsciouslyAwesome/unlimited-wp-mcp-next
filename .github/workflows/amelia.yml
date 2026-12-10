@@ -25,6 +25,7 @@ jobs:
       - name: Amelia guard tests
         run: |
           php tests/amelia.php
+          php tests/amelia.php unsupported-911
           php tests/amelia-native.php
           php tests/staging-isolation.php
           php tests/staging-isolation-transaction.php
@@ -40,8 +41,12 @@ jobs:
       - name: Gateway regression tests
         run: node --test gateway/tests/*.test.mjs
   wordpress:
-    name: Existing WordPress integration (6.9 / SQLite 2.2.9)
+    name: WordPress integration (${{ matrix.wordpress }} / SQLite 2.2.9)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        wordpress: ['6.9', '7.2']
     env:
       PHP_BINARY: /usr/bin/php
     steps:
@@ -59,7 +64,7 @@ jobs:
       - name: Prepare pinned disposable runtime
         run: |
           mkdir -p ../.runtime ../audit/next-generation
-          curl --fail --location --proto '=https' --tlsv1.2 https://wordpress.org/wordpress-6.9.tar.gz -o ../.runtime/wordpress.tar.gz
+          curl --fail --location --proto '=https' --tlsv1.2 https://wordpress.org/wordpress-${{ matrix.wordpress }}.tar.gz -o ../.runtime/wordpress.tar.gz
           curl --fail --location --proto '=https' --tlsv1.2 https://downloads.wordpress.org/plugin/sqlite-database-integration.2.2.9.zip -o ../.runtime/sqlite.zip
           sha256sum ../.runtime/wordpress.tar.gz ../.runtime/sqlite.zip > ../audit/next-generation/dependencies.sha256
           tar -xzf ../.runtime/wordpress.tar.gz -C ../.runtime
@@ -83,5 +88,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wordpress-regression-evidence
+          name: wordpress-regression-evidence-${{ matrix.wordpress }}
           path: ci-evidence

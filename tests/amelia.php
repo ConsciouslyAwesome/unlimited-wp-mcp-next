@@ -14,6 +14,16 @@ require dirname(__DIR__).'/includes/class-uwnext-amelia.php';
 $checks=0;
 function check($condition,$name) { global $checks; if (!$condition) { throw new RuntimeException($name); } $checks++; }
 check(!UWNext_Amelia::supported(),'Absent Amelia is unsupported');
+if (($argv[1] ?? '') === 'unsupported-911') {
+    define('AMELIA_VERSION','9.11');
+    define('AMELIA_PATH',__DIR__);
+    class UWNext_Fixture_911_Command {}
+    class_alias(UWNext_Fixture_911_Command::class,UWNext_Amelia::PREFIX.'UpdateAppointmentCommand');
+    check(!UWNext_Amelia::supported(),'Unvalidated 9.11 remains fail-closed even with command class present');
+    UWNext_Amelia::register(); // Must not invoke absent route registration.
+    check(UWNext_Amelia::ability_operation('ability_run',array('name'=>'uwnext-amelia/update-appointment'))===null,'No 9.11 approval exemption');
+    echo "PASS Amelia 9.11 fail-closed: $checks checks\n"; exit;
+}
 $time=UWNext_Amelia::local_time('2026-12-07 09:00','America/New_York');
 check(!is_wp_error($time) && $time->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i')==='2026-12-07 14:00','Winter UTC conversion');
 $time=UWNext_Amelia::local_time('2026-07-07 09:00','America/New_York');
