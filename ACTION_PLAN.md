@@ -8,14 +8,14 @@ Finish an independent, no-WPVibe-subscription implementation of WPVibe. Preserve
 
 Keep GPL attribution and third-party notices. Replace necessary vendor-hosted dependencies with independent equivalents; do not access paid/private vendor services without entitlement or impersonate vendor keys. No WPVibe account, billing or proprietary hosted quota may be required for the fork's own functionality. Independent hosting/API costs or provider limits must be disclosed, not represented as eliminated.
 
-Preserve existing accepted code without reopening separate integration projects. Amelia-specific development, compatibility investigation, isolation setup and appointment acceptance are outside this project's completion criteria. Do not remove existing adapter code; address only demonstrated regressions that block the WPVibe baseline replacement. Preserve supported baseline functionality and existing accepted security boundaries. When the baseline contract is inaccessible, document the evidence limit; do not invent parity or expand into unrelated research.
+Preserve existing accepted code without reopening separate integration projects. Third-party booking integration development, compatibility investigation, isolation setup and appointment acceptance are outside this project's completion criteria. Do not remove existing adapter code; address only demonstrated regressions that block the WPVibe baseline replacement. Preserve supported baseline functionality and existing accepted security boundaries. When the baseline contract is inaccessible, document the evidence limit; do not invent parity or expand into unrelated research.
 
 ## 2. Scope and working rules
 
-- Work from draft PR #5, branch `codex/pr4-amelia-integration`, after verifying its current head. Do not rebuild from scratch or revert to a historical ZIP.
+- Work from the active branch `codex/wpvibe-fork-completion`, after verifying its current head. Do not rebuild from scratch or revert to a historical ZIP.
 - Read global AGENTS.md and PROJECT_STATE.md. Use the existing parity reports, migration record and test suites as evidence.
 - Investigate or change only a demonstrated blocker to the stated goal or a demonstrated regression that blocks baseline functionality. Record unrelated findings as deferred.
-- Exclude Amelia-specific development and acceptance, Healing Room Bridge development, unrelated WordPress/site changes, additional plugins/features, later WPVibe releases, wholesale refactoring, new admin powers, and separate commercial-builder certification.
+- Exclude third-party booking integration development and acceptance, unrelated WordPress/site changes, additional plugins/features, later WPVibe releases, wholesale refactoring, new admin powers, and separate commercial-builder certification.
 - Staging only until owner authorizes a release/production change. Never send real customer notifications, create real charges, or mutate real appointments for acceptance. Keep rollback artifacts and preserve existing registrations, grants and environment isolation.
 - Continue through safe authorized steps without routine approvals. Stop for blocked scope changes, unavailable required evidence, or separately gated release actions.
 
