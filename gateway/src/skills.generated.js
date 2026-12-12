@@ -31,7 +31,7 @@ export const SKILLS=[
     "name": "cli",
     "keywords": "cli command sql database",
     "source": "Independently authored Unlimited workflow",
-    "guidance": "# Native command workflow\n\nUse cli_run with `help` to discover native commands; no shell is invoked. Every\ncommand, including SQL reads, needs local browser approval. Protected options,\nidentity/audit tables and file safeguards remain enforced afterward. Prefer\nnative WordPress commands to raw SQL. Review destructive snapshots. Set detach\nbefore requesting approval for long commands; changing it invalidates approval.\nPoll operation_receipt for queued/started/completed/failed state. Never retry an\nuncertain mutation or consumed approval automatically.\n",
+    "guidance": "# Native command workflow\n\nUse run_wp_cli (cli_run on native connectors) with `help` to discover native\ncommands; no shell is invoked. Guarded read-only SQL can run without browser\napproval when the native classifier and database guard permit it. Other commands\nthat require approval return a fresh state preview. Approved administrator bypass\nor remembered SQL applies only within its existing eligible scope. Protected\noptions, identity/audit tables and file safeguards remain enforced. Prefer native\nWordPress commands to raw SQL. Review destructive snapshots. Set detach before\nrequesting approval for long commands; changing it invalidates approval. Poll\noperation_receipt for queued/started/completed/failed state. Never retry an\nuncertain mutation or consumed approval automatically.\n",
     "resources": {
       "workflow": "Full workflow guidance; same independently authored text."
     }

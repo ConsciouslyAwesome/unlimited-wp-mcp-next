@@ -121,3 +121,7 @@ Explicit allowlist now contains only 9.10 and 9.11; 9.11 requires all four comma
 - Candidate ZIPs rehashed and extracted manifests independently matched 111 WordPress and 19 gateway files; CRC clean; all six historical rollback archive checksums verified. Focused staging gateway test passed (exact pending recovery, no replay after ambiguity, staging-only catalog). Prior automated 9.10/9.11 evidence retained. No full ordinary non-Work acceptance or production impact.
 
 The staging build is a verified partial match with M1/M2 still gated by environment access and live isolation. See PROJECT_STATE.md for continuation.
+
+## December 11 core-only follow-up
+
+The staging native connector confirmed read-only SELECT, WITH SELECT, EXPLAIN and SHOW on the native guarded read path without browser approval. Parent PR #6 `ff25e85` passed all eight CI checks. The 111-file prior WordPress ZIP matches parent runtime content after line-ending normalization; live listing matches 92 exposed file names and sizes, but full content fingerprint is not established. The existing isolated gateway v4 is verified deployed and connected; it advertises native tools, not the repository public compatibility catalog. The actual public approval handoff and fresh ordinary ChatGPT reconnect are still separate live gates. The only source correction in this checkpoint is stale CLI workflow guidance and its equality-checked generated copy, with a failing-before/passing-after regression. No policy or handler changes; no live synthetic writes or deployment. See PROJECT_STATE.md.
