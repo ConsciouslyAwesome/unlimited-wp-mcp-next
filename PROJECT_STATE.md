@@ -4,7 +4,7 @@ Snapshot: 2026-12-11 (ET); verified against draft PR #6. Follow ACTION_PLAN.md a
 
 ## Controlling objective
 
-Complete an independent, subscription-free replacement for WPVibe 1.20.5 preserving its documented functionality and practical workflows. No feature expansion, redesign, or unrelated integration work.
+Complete a subscription-free replacement covering the entire pinned GPL WordPress plugin and historically established functional workflows of the associated hosted MCP gateway, independently implementing the latter. Exclude vendor billing, subscription, metering and paywalls. No feature expansion, redesign or unrelated integration work. The 26 documented names do not establish complete coverage.
 
 ## Repository and verified state
 
@@ -21,15 +21,15 @@ Complete an independent, subscription-free replacement for WPVibe 1.20.5 preserv
 |---|---|---|
 | M1 Reconcile | Partial | Full installed byte fingerprint and matching public gateway |
 | M2 Core acceptance | Partial | Fresh public discovery/reconnect and safe synthetic approval/write/readback/uncertainty checks |
-| M3 Parity and independence | Partial | Public gateway live behavior and owner review of residual hosted contracts |
-| M4 Release candidate | Partial | Deployable gateway packaging and live acceptance of matched components |
+| M3 Parity and independence | Partial — confirmed gaps | Full historical capability inventory; independent fleet workflow and approval outcome/recovery; resolve remaining uncertain hosted capabilities; public live acceptance |
+| M4 Release candidate | Partial | Existing staging package is an interim candidate; final matched build requires closure of confirmed baseline gaps and live acceptance |
 | M5 Release decision | Not started | Owner decision; no merge, publish or production deployment authorized |
 
 ## Next authorized work
 
 1. Confirm current branch head and use verified artifacts and existing CI.
 2. Prioritize baseline parity and independence; reconcile MCP-PARITY.json/.md, MIGRATION.md, APPROVAL-PARITY.md, CONTROL-PLANE-PARITY.md, CONNECTION-PARITY.md, IMAGE-SKILL-PARITY.md, FINAL-ACCEPTANCE-2.0.1.md, RELEASING.md and UPSTREAM.md. Historical references are evidence, not authorization for unrelated work.
-3. Finish core approval, SQL, WordPress integration and ordinary ChatGPT connectivity acceptance using safe disposable fixtures and test-specific isolation. Fix only demonstrated baseline blockers.
+3. Close confirmed baseline gaps in independent fleet orchestration and approval outcome/recovery; investigate remaining unmatched workflows against historical evidence. Finish core acceptance using safe disposable fixtures and test-specific isolation. Fix only demonstrated baseline blockers.
 4. Build and verify matched release packages and handoff documentation.
 5. Request a release decision before any merge, publication or production rollout.
 
@@ -69,3 +69,7 @@ The exact corrected-source CI and candidate package evidence follow; owner relea
 ## December 12 — corrected baseline catalog coverage
 
 Live WPVibe connector advertises 37 tools, not 26; the latter is only the pinned README count. All 26 documented names plus code_snippet overlap (27/37). Ten names are unmatched. See MCP-PARITY.md December 12 reconciliation for each name and historical evidence. Pinned changelog confirms background fleet workflow by 1.16.0 (September 2), 1.20.0 and 1.20.4; native detached operations and receipts do not establish equivalent durable multi-site orchestration. Treat confirmed fleet workflow and approval outcome/recovery parity as open M3 functional gaps; investigate minimum independent baseline behavior before release. Four other hosted workflows have unresolved introduction dates; account quota reset is deliberately irrelevant. Do not import later features merely because present in current catalog. Live gateway version 5 remains saved/unpublished; prior deployment gate unchanged. No runtime or production changes.
+
+## December 12 — controlling job description clarified
+
+The owner requires a complete functional replacement, not merely the GPL plugin plus the 26 README names. ACTION_PLAN.md now distinguishes preserving the full GPL plugin from independently implementing the functional hosted gateway at the 1.20.5 baseline, excluding vendor commercial management. The documented counts are evidence only. Fleet orchestration and approval outcome/recovery are confirmed open baseline workflows; resolve these before final release readiness. Unknown historical features require evidence or owner disposition. Existing verified packages and staging version 5 remain intermediate evidence, not final release candidates. Continue scope-safe independent development while the live staging migration gate remains unresolved. No runtime changes, production deployment, release or merge authorized.
