@@ -61,9 +61,9 @@ for(const wrongPage of ['unlimited-wp-mcp','wpvibe']) test('reject approval for 
 
 test('public catalog advertises baseline compatibility names and retains site management',async()=>{
   const e=await env(),r=await gateway.fetch(request('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'},''),e),body=await r.json();
-  assert.equal(body.result.tools.length,32);assert.equal(UPSTREAM_TOOLS.length,51);
+  assert.equal(body.result.tools.length,36);assert.equal(UPSTREAM_TOOLS.length,51);
   assert.equal(UPSTREAM_TOOLS.filter(t=>t.annotations?.readOnlyHint).length,29);
-  for(const t of body.result.tools.filter(t=>!t.name.startsWith('amelia_')&&!['connect_site','list_sites','remove_site','load_skill','search_images'].includes(t.name))) assert.ok(t.inputSchema.required.includes('site_url'));
+  for(const t of body.result.tools.filter(t=>!t.name.startsWith('amelia_')&&!['connect_site','list_sites','remove_site','load_skill','search_images','show_fleet_dashboard','start_fleet_job','check_approval_status','show_approval_panel'].includes(t.name))) assert.ok(t.inputSchema.required.includes('site_url'));
   assert.deepEqual(body.result.tools.filter(t=>['connect_site','list_sites','remove_site'].includes(t.name)).map(t=>t.name),['connect_site','list_sites','remove_site']);
   assert.ok(body.result.tools.some(t=>t.name==='delete_draft_theme' && !t.annotations.readOnlyHint));
 });

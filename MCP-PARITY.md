@@ -132,3 +132,17 @@ Current connected WPVibe tool registry exposes 37 names, all 26 pinned README na
 | use_usage_reset | Current metered-account feature; exact baseline availability unknown | Intentionally unnecessary for subscription-free design. |
 
 No additional tool name can be confidently dated to post-1.20.5 from this evidence alone. Later plugin changes (e.g. 1.21.5 and 1.22.0 fleet search-replace protections, 1.24.0 profile live-reload toggle) do not establish when hosted tools first shipped. Do not infer later origin from absence in README. Confirmed fleet and approval workflows must be reconciled against the controlling baseline before M3/M4 closure. Unknown historical features require evidence or owner disposition; do not automatically import current product scope. No runtime changes or vendor API calls made during audit.
+
+
+## December 12 — scoped fleet and approval implementation
+
+The four confirmed workflow adapters are implemented independently. Current source discovery advertises 36 tools (28 core, four retained extensions, four new); 31 of the 37 current WPVibe names overlap with the reconciled comparator. This does not prove full historical parity. The following supersedes the open implementation status above:
+
+| Workflow | Implemented source | Remaining evidence |
+| --- | --- | --- |
+| start_fleet_job | Explicit immutable version-bound plan and confirmation, plugin/theme/core update steps across selected connected sites, durable locks and native per-operation approval, dispatch and receipt reconciliation, post-update native version check | Hosted recurring scheduler, real multi-site isolated lifecycle |
+| show_fleet_dashboard | Read-only consolidated native update inventory; durable owner-scoped job progress and browser status | Live public discovery and hosted progress |
+| check_approval_status | Owner/site/grant-bound native receipt recovery, pending/approved/executing/terminal/uncertain outcomes | Live approval recovery and transport |
+| show_approval_panel | Scoped pending WordPress browser approval link, status and repeat-original guidance; independent browser progress and uncertain review | Live ordinary-client approval UX; exact inline hosted UI unavailable |
+
+No vendor service, quota, arbitrary raw historic result recovery, unsupported bulk deletion or unproven command-list variants added. Receipt recovery never replays mutations. Additive migration 0004 and recurring host invocation remain staging gates. All 139 local regression tests passed; existing live staging returned read-only plugin/theme update previews and core checks without offers or mutations. No matching public gateway deployment or full live lifecycle claimed.

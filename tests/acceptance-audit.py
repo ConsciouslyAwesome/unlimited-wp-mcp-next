@@ -33,7 +33,9 @@ assert "'unlimited-wp-mcp-next.zip'" in read('tests/updates.php')
 report = json.loads(read('MCP-PARITY.json'))
 assert report['missing_documented_names'] == []
 assert report['exact_hosted_tool_contracts_verified'] == []
-assert report['advertised_tool_count'] == 28
+assert report['core_compatibility_tool_count'] == 28
+assert report['advertised_tool_count'] == 36
+assert {x['public_name'] for x in report['confirmed_workflow_adapters']} == {'start_fleet_job', 'show_fleet_dashboard', 'check_approval_status', 'show_approval_panel'}
 print('PASS consistent Unlimited update source; documented names present; no exact hosted-parity claim')
 
 for name in ('content','theme','builders','cli'):

@@ -1,7 +1,8 @@
 # Independent next-generation multi-site gateway
 
 Local 2.0.1 interface pass: discovery advertises the pinned README's 26 names,
-the native code-snippet handler and Unlimited operation receipts (28 tools).
+the native code-snippet handler and Unlimited operation receipts (28 core tools),
+four retained extensions and four fleet/approval workflow adapters (36 total).
 The 51 native WordPress descriptors remain internal; old calls with `site` still
 work as hidden aliases. New calls use `site_url`; after local browser approval,
 repeat the identical public call. See `../MCP-PARITY.md` for evidence boundaries,
@@ -20,6 +21,32 @@ next-generation WordPress namespace. Tests mock all WordPress HTTP requests.
 Run `npm test` with Node 22.13+ (node:sqlite). The private hosting platform must
 supply authenticated user identity. A separately authorized production redeploy
 must retain its existing Site identity, D1 binding/data and OAuth encryption key;
-apply migrations 0001–0003 to that same database after backup. Fresh isolated test
+apply additive migrations 0001, 0002 and 0004 to that same database after backup.
+Review conditional legacy cleanup 0003 separately. Fresh isolated test
 environments use a distinct database and encryption key.
 No deployment is authorized by this source preparation.
+
+
+## Fleet update and approval recovery
+
+Call `show_fleet_dashboard` for current update inventory, or pass a job ID for
+durable progress. Call `start_fleet_job` with explicit registered site URLs and
+steps (plugin_update, theme_update, core_update); inspect the returned plan,
+then confirm with `plan_id` and `confirm: true`. Each update uses the existing
+exact native browser approval and detached job, with receipt and independent
+version checks. No automatic replay following an uncertain dispatch; manual
+owner review acknowledges uncertainty without claiming success. A failed site
+halts its remaining steps. Native core database/checksum follow-up is separate.
+
+`check_approval_status` and `show_approval_panel` accept the returned `op_id`
+and resolve only the current user's matching site/grant scope. Pending approval
+links use the existing native browser flow. An approved non-fleet call must be
+repeated identically; status checks do not execute it. Receipts provide outcome
+evidence, not arbitrary historical output. The exact hosted WPVibe schemas are
+unavailable.
+
+The existing Worker wrapper must invoke its `scheduled` handler recurrently
+(e.g. a supported one-minute scheduler) against the same D1 binding; native
+WordPress background jobs must also run. Initial waitUntil is not a replacement
+for that scheduler. Verify both in isolated staging before claiming unattended
+fleet operation. Migration 0004 is additive and has only been tested locally.

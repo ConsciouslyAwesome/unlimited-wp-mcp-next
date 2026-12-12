@@ -5,6 +5,8 @@ import { loadSkill, searchImages } from './resource-compatibility.js';
 import { preflight, verifySiteRead, observe, currentObservation } from './connection-readiness.js';
 import { alias, canonicalURL, Denied, endpoints, fetchJSON, hash, open, random, seal, stable } from './security.js';
 import { all, bindApproval, connection, consumeApproval, credentialScope, first, resolve, run, saveTokens, stmt } from './store.js';
+import { approvalStatus } from './approval-status.js';
+import { fleetCatalog, startFleet, fleetDashboard, fleetStatus, fleetTick, acknowledgeFleet } from './fleet.js';
 
 const NAME='Unlimited WP MCP Next — Multi-Site';
 const tools=new Map([...UPSTREAM_TOOLS,...AMELIA_TOOLS].map(t=>[t.name,t]));
@@ -36,6 +38,7 @@ async function siteList(env,user) {
 function catalog() {
   return [
     ...compatibilityCatalog(),
+    ...fleetCatalog(),
     ...ameliaCatalog(),
     {name:'connect_site',description:'Connect a WordPress site. Call with just site_url first. Registers the site in this Unlimited gateway when needed and returns a one-click WordPress authorization link. After authorization the site stays connected to this gateway.',inputSchema:{type:'object',properties:{site_url:{type:'string',description:'Public HTTPS WordPress site URL.'}},required:['site_url'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false}},
     {name:'list_sites',description:'List registered WordPress sites, aliases and connection state without credentials.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true,destructiveHint:false}},
@@ -225,7 +228,16 @@ function approvalPayload(body) {
   }
   return null;
 }
-async function call(env,user,name,input,origin) {
+const resultValue=value=>({body:{result:{content:[{type:'text',text:JSON.stringify(value)}],isError:false}},http:200});
+const nativeInvoker=(env,origin='')=>(user,name,args,credential)=>call(env,user,name,args,origin,credential);
+async function call(env,user,name,input,origin,expectedCredential) {
+  if(name==='start_fleet_job')return resultValue(await startFleet(env,user,input,origin,nativeInvoker(env,origin)));
+  if(name==='show_fleet_dashboard')return resultValue(await fleetDashboard(env,user,input,origin,nativeInvoker(env,origin)));
+  if(name==='check_approval_status'||name==='show_approval_panel') {
+    if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>k!=='op_id')||typeof input.op_id!=='string')throw new Denied('Supply an operation ID.');
+    if(name==='check_approval_status'&&input.op_id.startsWith('fj_'))return resultValue(await fleetStatus(env,user,input.op_id,origin));
+    return resultValue(await approvalStatus(env,user,input.op_id,nativeInvoker(env,origin)));
+  }
   if(name==='list_sites') return {body:{result:{content:[{type:'text',text:JSON.stringify(await siteList(env,user))}],isError:false}},http:200};
   if(name==='connect_site') {
     if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>k!=='site_url')) throw new Denied('connect_site accepts only site_url.');
@@ -259,6 +271,7 @@ async function call(env,user,name,input,origin) {
   // Destination overrides are not accepted as envelope parameters or tool arguments.
   for(const k of Object.keys(args)) if(!Object.hasOwn(def.inputSchema.properties,k)) throw new Denied('Unknown tool argument: '+k);
   const c=await connection(env,user,site),approval=args.approval_id; delete args.approval_id;
+  if(expectedCredential!==undefined&&c.credential_id!==expectedCredential)throw new Denied('Connection changed before execution.',-32001);
   if(approval!==undefined) {
     if(!write) throw new Denied('Read tools do not accept approvals.');
     await consumeApproval(env,user,site,name,args,c,approval);
@@ -281,7 +294,7 @@ async function call(env,user,name,input,origin) {
   if(required) {
     if(!write||approval) throw new Denied('Unexpected approval response.',-32009);
     const scope=await bindApproval(env,user,site,name,args,c,required.payload);
-    required.replace({...required.payload,site_id:site.site_id,canonical_url:site.canonical_url,approval_scope:scope},'Approve '+name+' on '+new URL(site.canonical_url).hostname+'. Review the exact arguments in WordPress.');
+    required.replace({...required.payload,approvalOpId:required.payload.approval_id,site_id:site.site_id,canonical_url:site.canonical_url,approval_scope:scope},'Approve '+name+' on '+new URL(site.canonical_url).hostname+'. Review the exact arguments in WordPress.');
   }
   // Audit contains identity, target, operation and outcome only; no arguments or tokens.
   await run(env,'INSERT INTO bridge_diagnostics(timestamp,user_id,site_id,tool_name,status,upstream_http_status) VALUES(?,?,?,?,?,?)',Date.now(),user,site.site_id,name,required?'approval_required':result.body.error||result.body.result?.isError?'error':'response',result.http);
@@ -331,7 +344,7 @@ async function compatibilityCall(env,user,operation,origin) {
   }
   return result;
 }
-async function mcp(r,env,user) {
+async function mcp(r,env,user,ctx) {
   let q;try{q=await r.json();}catch{return json({jsonrpc:'2.0',id:null,error:{code:-32700,message:'Invalid JSON.'}});}
   const id=q?.id??null,success=result=>json({jsonrpc:'2.0',id,result});
   try {
@@ -344,6 +357,7 @@ async function mcp(r,env,user) {
     if(q.method!=='tools/call') throw new Denied('Method not found.',-32601);
     if(!user) throw new Denied('Sign in with ChatGPT.',-32001);
     const x=await call(env,user,q.params?.name,q.params?.arguments||{},new URL(r.url).origin);
+    if(q.params?.name==='start_fleet_job'&&q.params?.arguments?.confirm===true&&ctx?.waitUntil)ctx.waitUntil(fleetTick(env,nativeInvoker(env),user).catch(()=>{}));
     x.body.jsonrpc='2.0';x.body.id=id;return json(x.body,x.http);
   } catch(error) { return json({jsonrpc:'2.0',id,error:{code:error instanceof Denied?error.code:-32603,message:error instanceof Denied?error.message:'Gateway operation failed. No automatic retry was performed.'}}); }
 }
@@ -376,12 +390,27 @@ async function manage(r,env,user,path) {
   }
   return new Response(null,{status:303,headers:{location:'/'}});
 }
-export default { async fetch(r,env) {
+async function fleetPage(r,env,user) {
+  const value=await fleetStatus(env,user,new URL(r.url).searchParams.get('job_id'),new URL(r.url).origin);
+  return formPage('Fleet update progress',`<p>Status: ${esc(value.status)}</p>${value.steps.map(s=>`<section><h2>${esc(s.site_url)} — ${esc(s.slug)}</h2><p>${esc(s.from)} → ${esc(s.to)}: ${esc(s.status)}</p><p>${esc(s.detail||'')}</p>${s.op_id?'<p>Operation ID: <code>'+esc(s.op_id)+'</code></p>':''}${s.approval_url?' <a href="'+esc(s.approval_url)+'">Review exact WordPress approval</a>':''}${s.status==='uncertain'?'<form method="post" action="/fleet/reconcile"><input type="hidden" name="job_id" value="'+esc(value.job_id)+'"><input type="hidden" name="ordinal" value="'+s.ordinal+'"><label><input type="checkbox" name="reviewed" required> I inspected the receipt and current site state, and understand this does not retry or certify success.</label><button>Record manual review</button></form>':''}</section>`).join('')}<p>Refresh this page to view current progress. No automatic mutation retry.</p>`);
+}
+export default { async scheduled(_event,env,ctx) {
+  const work=fleetTick(env,nativeInvoker(env));
+  if(ctx?.waitUntil)ctx.waitUntil(work);
+  return work;
+}, async fetch(r,env,ctx) {
   const path=new URL(r.url).pathname,user=identity(r);
   try {
-    if(path==='/mcp'&&r.method==='POST') return await mcp(r,env,user);
+    if(path==='/mcp'&&r.method==='POST') return await mcp(r,env,user,ctx);
     if(!user) return page('Sign in required','<p>Open this private gateway while signed in with ChatGPT.</p>',401);
     if(path==='/'&&r.method==='GET') return await home(env,user);
+    if(path==='/fleet/status'&&r.method==='GET')return await fleetPage(r,env,user);
+    if(path==='/fleet/reconcile'&&r.method==='POST') {
+      checkPost(r);const data=await r.formData();
+      if(data.get('reviewed')!=='on'||!/^\d+$/.test(data.get('ordinal')||''))throw new Denied('Confirm manual review first.');
+      await acknowledgeFleet(env,user,data.get('job_id'),Number(data.get('ordinal')));
+      return new Response(null,{status:303,headers:{location:'/fleet/status?job_id='+encodeURIComponent(data.get('job_id'))}});
+    }
     if(path==='/connection/check'&&r.method==='POST') return await checkConnection(r,env,user);
     if(path==='/oauth/connect'&&r.method==='POST') return await connect(r,env,user);
     if(path==='/oauth/callback'&&r.method==='GET') return await callback(r,env,user);
