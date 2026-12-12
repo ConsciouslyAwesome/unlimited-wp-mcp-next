@@ -108,3 +108,7 @@ skill calls use optional `name`, `query`, `resource` or no arguments for the loc
 catalog. Existing optional `site_url` targeting is preserved. Native aliases
 with `site` still use their original handlers. The pinned hosted schemas and
 proprietary skill library remain unavailable; no exact hosted-match claim is made.
+
+## December 11 core completion reconciliation
+
+The exact PR #6 parent gateway passes all 129 existing local gateway tests, including all 26 documented public names, 28 core compatibility tools (plus four preserved historical extensions), 51 native descriptors, and the public URL envelope. The current isolated staging connector uses the native explicit-site catalog; the public interface is verified locally, not yet in fresh ordinary ChatGPT discovery. See PROJECT_STATE.md for live and exact-build evidence. The independent CLI workflow erroneously required browser approval for all SQL reads; verified staging SELECT/CTE/EXPLAIN/SHOW succeed without approval where the native guard permits. Corrected the authored guidance and generated gateway copy without changing authorization, and added a regression (130 passing gateway tests). Existing hosted-contract evidence limits are unchanged.
