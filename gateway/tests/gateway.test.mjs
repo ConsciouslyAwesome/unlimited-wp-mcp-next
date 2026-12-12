@@ -25,6 +25,8 @@ function db() {
   const migration=readFileSync(new URL('../drizzle/0000_multisite.sql',import.meta.url),'utf8');
   sql.exec('PRAGMA foreign_keys=ON');sql.exec(migration);sql.exec(migration);
   sql.exec(readFileSync(new URL('../drizzle/0002_connection_observations.sql',import.meta.url),'utf8'));
+  sql.exec(readFileSync(new URL('../drizzle/0005_saved_skills.sql',import.meta.url),'utf8'));
+  sql.exec(readFileSync(new URL('../drizzle/0006_upload_sessions.sql',import.meta.url),'utf8'));
   function prepare(query) { return {bind(...args) {return {query,args,async first(){return sql.prepare(query).get(...args)||null;},async all(){return {results:sql.prepare(query).all(...args)};},async run(){const x=sql.prepare(query).run(...args);return {meta:{changes:Number(x.changes)}};}};}}; }
   return {sql,prepare,async batch(statements){sql.exec('BEGIN');try{const result=[];for(const s of statements) result.push(await s.run());sql.exec('COMMIT');return result;}catch(e){sql.exec('ROLLBACK');throw e;}}};
 }
@@ -61,9 +63,9 @@ for(const wrongPage of ['unlimited-wp-mcp','wpvibe']) test('reject approval for 
 
 test('public catalog advertises baseline compatibility names and retains site management',async()=>{
   const e=await env(),r=await gateway.fetch(request('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'},''),e),body=await r.json();
-  assert.equal(body.result.tools.length,36);assert.equal(UPSTREAM_TOOLS.length,51);
-  assert.equal(UPSTREAM_TOOLS.filter(t=>t.annotations?.readOnlyHint).length,29);
-  for(const t of body.result.tools.filter(t=>!t.name.startsWith('amelia_')&&!['connect_site','list_sites','remove_site','load_skill','search_images','show_fleet_dashboard','start_fleet_job','check_approval_status','show_approval_panel'].includes(t.name))) assert.ok(t.inputSchema.required.includes('site_url'));
+  assert.equal(body.result.tools.length,40);assert.equal(UPSTREAM_TOOLS.length,53);
+  assert.equal(UPSTREAM_TOOLS.filter(t=>t.annotations?.readOnlyHint).length,30);
+  for(const t of body.result.tools.filter(t=>!t.name.startsWith('amelia_')&&!['connect_site','list_sites','remove_site','load_skill','search_images','show_fleet_dashboard','start_fleet_job','check_approval_status','show_approval_panel','save_skill','request_upload','check_upload'].includes(t.name))) assert.ok(t.inputSchema.required.includes('site_url'));
   assert.deepEqual(body.result.tools.filter(t=>['connect_site','list_sites','remove_site'].includes(t.name)).map(t=>t.name),['connect_site','list_sites','remove_site']);
   assert.ok(body.result.tools.some(t=>t.name==='delete_draft_theme' && !t.annotations.readOnlyHint));
 });

@@ -10,7 +10,7 @@ const user='owner',origin='https://gateway.example.com',originalFetch=globalThis
 afterEach(()=>{globalThis.fetch=originalFetch;});
 async function fixture() {
   const sql=new DatabaseSync(':memory:');
-  for(const file of ['0000_multisite.sql','0001_interface_compat.sql','0002_connection_observations.sql','0004_fleet_jobs.sql'])
+  for(const file of ['0000_multisite.sql','0001_interface_compat.sql','0002_connection_observations.sql','0004_fleet_jobs.sql','0005_saved_skills.sql','0006_upload_sessions.sql'])
     sql.exec(readFileSync(new URL('../drizzle/'+file,import.meta.url),'utf8'));
   const DB={sql,prepare(query){return{bind(...args){return{async first(){return sql.prepare(query).get(...args)||null;},async all(){return{results:sql.prepare(query).all(...args)};},async run(){return{meta:{changes:Number(sql.prepare(query).run(...args).changes)}};}};}};},async batch(statements){sql.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}};
   const env={DB,OAUTH_ENCRYPTION_KEY:Buffer.alloc(32,17).toString('base64')};

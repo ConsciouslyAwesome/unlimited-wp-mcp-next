@@ -1,10 +1,11 @@
 import { UPSTREAM_TOOLS } from './upstream-tools.generated.js';
 import { AMELIA_TOOLS, ameliaCatalog } from './amelia.js';
 import { compatibilityCatalog, translate } from './compatibility.js';
-import { loadSkill, searchImages } from './resource-compatibility.js';
+import { searchImages } from './resource-compatibility.js';
 import { preflight, verifySiteRead, observe, currentObservation } from './connection-readiness.js';
 import { alias, canonicalURL, Denied, endpoints, fetchJSON, hash, open, random, seal, stable } from './security.js';
 import { all, bindApproval, connection, consumeApproval, credentialScope, first, resolve, run, saveTokens, stmt } from './store.js';
+import { historicalCatalog, saveSkill, loadOwnedSkill, auditPage, requestUpload, checkUpload } from './historical-workflows.js';
 import { approvalStatus } from './approval-status.js';
 import { fleetCatalog, startFleet, fleetDashboard, fleetStatus, fleetTick, acknowledgeFleet } from './fleet.js';
 
@@ -39,6 +40,7 @@ function catalog() {
   return [
     ...compatibilityCatalog(),
     ...fleetCatalog(),
+    ...historicalCatalog(),
     ...ameliaCatalog(),
     {name:'connect_site',description:'Connect a WordPress site. Call with just site_url first. Registers the site in this Unlimited gateway when needed and returns a one-click WordPress authorization link. After authorization the site stays connected to this gateway.',inputSchema:{type:'object',properties:{site_url:{type:'string',description:'Public HTTPS WordPress site URL.'}},required:['site_url'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false}},
     {name:'list_sites',description:'List registered WordPress sites, aliases and connection state without credentials.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true,destructiveHint:false}},
@@ -231,6 +233,10 @@ function approvalPayload(body) {
 const resultValue=value=>({body:{result:{content:[{type:'text',text:JSON.stringify(value)}],isError:false}},http:200});
 const nativeInvoker=(env,origin='')=>(user,name,args,credential)=>call(env,user,name,args,origin,credential);
 async function call(env,user,name,input,origin,expectedCredential) {
+  if(name==='save_skill')return resultValue(await saveSkill(env,user,input));
+  if(name==='audit_page')return resultValue(await auditPage(env,user,input));
+  if(name==='request_upload')return resultValue(await requestUpload(env,user,input,nativeInvoker(env,origin)));
+  if(name==='check_upload')return resultValue(await checkUpload(env,user,input,nativeInvoker(env,origin)));
   if(name==='start_fleet_job')return resultValue(await startFleet(env,user,input,origin,nativeInvoker(env,origin)));
   if(name==='show_fleet_dashboard')return resultValue(await fleetDashboard(env,user,input,origin,nativeInvoker(env,origin)));
   if(name==='check_approval_status'||name==='show_approval_panel') {
@@ -319,7 +325,7 @@ async function compatibilityCall(env,user,operation,origin) {
   await resolve(env,user,site.site_id);
   const c=await connection(env,user,site),def=tools.get(operation.name);
   if(operation.publicName==='load_skill'||operation.publicName==='search_images') {
-    const value=operation.publicName==='load_skill'?loadSkill(operation.args):await searchImages(env,operation.args);
+    const value=operation.publicName==='load_skill'?await loadOwnedSkill(env,user,operation.args):await searchImages(env,operation.args);
     return {body:{result:{content:[{type:'text',text:JSON.stringify(value)}],isError:false}}};
   }
   if(!def)throw new Denied('This adapter has no installed WordPress handler.');

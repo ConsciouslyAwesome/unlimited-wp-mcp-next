@@ -46,6 +46,25 @@ foreach(array('/file/write','/cli/run-approved','/authorize','/builder-login') a
 $list=rpc('tools/list')->get_data();
 check(count($list['result']['tools']??array())>35,'catalog populated');
 file_put_contents($fixture.'/catalog.json',wp_json_encode($list));
+$upload_before=(int)wp_count_posts('attachment')->inherit;
+$local_upload=data(tool('request_local_upload'));
+$local_upload_id=$local_upload['upload_id']??'';
+check(preg_match('/^[a-f0-9]{48}$/D',$local_upload_id) && ($local_upload['status']??'')==='waiting' && str_starts_with($local_upload['upload_url']??'',admin_url('admin-post.php')),'local upload request returns a WordPress browser link without writing media');
+check((data(tool('check_local_upload',array('upload_id'=>$local_upload_id)))['status']??'')==='waiting','same grant can poll local upload');
+$upload_foreign_conn=UWNext_Auth::create_connection($admin->ID,'Upload fixture second grant');
+$upload_foreign_token=UWNext_Auth::issue($upload_foreign_conn,'manual',false)['access_token'];
+check(!empty(tool('check_local_upload',array('upload_id'=>$local_upload_id),$upload_foreign_token)['result']['isError']),'same user on a different connection cannot poll upload');
+check((int)wp_count_posts('attachment')->inherit===$upload_before,'request and poll create no media attachment');
+if(preg_match('/^[a-f0-9]{48}$/D',$local_upload_id)) {
+    $upload_row=UWNext_Store::get('upload_session',$local_upload_id);
+    $upload_row['expires']=time()-1;
+    update_option(UWNext_Store::key('upload_session',$local_upload_id),$upload_row,false);
+    check((data(tool('check_local_upload',array('upload_id'=>$local_upload_id)))['status']??'')==='expired','upload session expiry is explicit');
+    UWNext_Store::delete('upload_session',$local_upload_id);
+}
+UWNext_Auth::revoke($upload_foreign_conn);
+check(is_wp_error(UWNext_REST::instance()->upload_local_media(__FILE__,'untrusted.php')),'local upload refuses non-browser temp paths before media handling');
+
 $site=tool('site_info');check(empty($site['result']['isError'])&&isset(data($site)['site_name']),'authenticated site read');
 check(rpc('tools/list',array(),str_repeat('0',96))->get_status()===401,'invalid token refused');
 $fixture_post_id=wp_insert_post(array('post_title'=>'Next fixture','post_content'=>'Original fixture body','post_status'=>'draft','post_author'=>$admin->ID));

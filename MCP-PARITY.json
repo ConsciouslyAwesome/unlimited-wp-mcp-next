@@ -40,7 +40,7 @@
   ],
   "documented_name_count": 26,
   "core_compatibility_tool_count": 28,
-  "advertised_tool_count": 36,
+  "advertised_tool_count": 40,
   "confirmed_workflow_adapters": [
     {
       "public_name": "show_fleet_dashboard",
@@ -155,6 +155,104 @@
         },
         "required": [
           "op_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "public_name": "save_skill",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "resources": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 10000
+            }
+          },
+          "delete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "public_name": "audit_page",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "site_url": {
+            "type": "string"
+          },
+          "page_url": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "performance",
+                "accessibility",
+                "best-practices",
+                "seo"
+              ]
+            }
+          },
+          "strategy": {
+            "type": "string",
+            "enum": [
+              "mobile",
+              "desktop"
+            ]
+          }
+        },
+        "required": [
+          "site_url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "public_name": "request_upload",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "site_url": {
+            "type": "string"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "public_name": "check_upload",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "upload_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "upload_id"
         ],
         "additionalProperties": false
       }
@@ -1138,8 +1236,8 @@
     "Exact hosted descriptions, MCP wrapper argument naming/defaults/required fields, annotations and output formatting are not in the pinned repository.",
     "Hosted JavaScript browser rendering, browser navigation UX and wrapper read-file formatting/cache stubs are not provided by the PHP handlers.",
     "Image search uses requested query/count/orientation with optional Unlimited-owned Unsplash credentials and Openverse fallback. Historic defaults and hosted output remain unverified; see IMAGE-SKILL-PARITY.md.",
-    "Skill catalog, deterministic query lookup and workflow resource adapters expose four independent local workflows. Hosted names/content/ranking/hierarchy remain unverified; see IMAGE-SKILL-PARITY.md.",
-    "Exact hosted panels, schemas and signed-worker behavior are unavailable. Independent approval status/receipt and fleet update workflows are implemented; unattended hosting and live acceptance remain open; no unconfirmed variants inferred."
+    "Four independently authored built-in workflows plus owner-scoped encrypted saved skills are implemented. Exact proprietary skill names/content/ranking/hierarchy remain unavailable; see IMAGE-SKILL-PARITY.md.",
+    "Exact hosted panels, schemas and signed-worker behavior are unavailable. Independent approval status/receipt and fleet update workflows are implemented; unattended hosting and live acceptance remain open; no unconfirmed variants inferred. Local browser image submission and independent PageSpeed audits are implemented; live acceptance remains open."
   ],
   "remaining_schema_differences": [
     "rest_api exposes existing local path/parameters plus documented GET/POST/PUT/DELETE; hosted route/body/query/fields/max_length shapes cannot be proved.",
@@ -1150,7 +1248,7 @@
     "Operation receipt is an explicit retained Unlimited extension. Internal aliases remain callable with their existing site/approval_id shapes but are not advertised.",
     "get_file_outline/read_file wrappers return existing native structured results; exact hosted line-number formatting and unchanged-cache behavior are unverified."
   ],
-  "local_migration": "Additive migrations 0001/0002 and 0004 add encrypted pending approval, connection observations and durable fleet state to the existing D1 binding. Not applied to any hosted database.",
+  "local_migration": "Additive migrations 0001/0002 and 0004/0005/0006 add encrypted pending approval, connection observations, durable fleet state, encrypted saved skills and upload scope to the existing D1 binding. Not applied to any hosted database.",
   "unchanged_backend": [
     "WordPress handlers",
     "OAuth and PKCE",

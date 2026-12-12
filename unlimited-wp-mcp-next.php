@@ -35,6 +35,7 @@ require_once __DIR__ . '/includes/class-uwnext-update-source.php';
 require_once __DIR__ . '/includes/local-capabilities.php';
 require_once __DIR__ . '/includes/class-uwnext-amelia.php';
 require_once __DIR__ . '/includes/local-jobs.php';
+require_once __DIR__ . '/includes/local-upload.php';
 require_once __DIR__ . '/includes/local-resources.php';
 foreach (array('error-contract','svg-sanitizer','builder-login','timing','output-guard','file-ops','content-files','content-ops','draft-lock','draft-theme','preview','cli','code-snippet','change-tracker','live-reload','classic-theme','php-guard','rest','elementor','beaver','breakdance','bricks') as $uwnext_module) {
     require_once __DIR__ . '/includes/class-uwnext-' . $uwnext_module . '.php';
@@ -73,6 +74,7 @@ add_action('rest_api_init',function(){
 });
 add_action('admin_menu', array('UWNext_Admin','menu'));
 add_action('admin_post_uwnext_action', array('UWNext_Admin','action'));
+add_action('admin_post_uwnext_upload_session', array('UWNext_Local_Upload','browser'));
 add_action('admin_post_uwnext_authorize', array('UWNext_Auth','authorize'));
 add_action('admin_post_nopriv_uwnext_authorize', array('UWNext_Auth','authorize'));
 add_action('application_password_did_authenticate', function($user,$item) { UWNext_Auth::$app = array('user'=>$user->ID,'uuid'=>$item['uuid']); },10,2);

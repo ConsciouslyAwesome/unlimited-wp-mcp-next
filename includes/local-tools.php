@@ -58,6 +58,9 @@ final class UWNext_Tools {
             }
         }
         $tools['operation_receipt']=array('name'=>'operation_receipt','description'=>'Read the local status of an operation belonging to this authenticated connection. A started operation with no completion is uncertain and must not be blindly retried.','inputSchema'=>array('type'=>'object','properties'=>(object)array('operation_id'=>array('type'=>'string','pattern'=>'^[a-f0-9]{48}$')),'required'=>array('operation_id'),'additionalProperties'=>false),'annotations'=>array('readOnlyHint'=>true,'destructiveHint'=>false,'idempotentHint'=>true,'openWorldHint'=>false),'_meta'=>array('org.unlimitedwpmcp/permission'=>'read; same user and connection only'),'read'=>true);
+        foreach(array('request_local_upload'=>array('Request a local WordPress browser upload session. No media mutation occurs until the signed-in user selects and submits the images.',false,array(),array()),'check_local_upload'=>array('Read a local upload session outcome for this exact authenticated connection.',true,array('upload_id'=>array('type'=>'string','pattern'=>'^[a-f0-9]{48}$')),array('upload_id'))) as $name=>$spec) {
+            $tools[$name]=array('name'=>$name,'description'=>$spec[0],'inputSchema'=>array('type'=>'object','properties'=>(object)$spec[2],'required'=>$spec[3],'additionalProperties'=>false),'annotations'=>array('readOnlyHint'=>$spec[1],'destructiveHint'=>!$spec[1],'idempotentHint'=>$spec[1],'openWorldHint'=>false),'_meta'=>array('org.unlimitedwpmcp/permission'=>'upload_files; exact current OAuth connection'),'read'=>$spec[1]);
+        }
         ksort($tools,SORT_STRING); return $tools;
     }
     public static function listing() {
@@ -119,6 +122,8 @@ final class UWNext_Tools {
     public static function call($name,$args) {
         $all=self::definitions(); if(!isset($all[$name])) { return self::deny('unknown_tool','Unknown tool.',400); }
         $tool=$all[$name]; $valid=self::validate($tool,$args); if(is_wp_error($valid)) { return $valid; }
+        if($name==='request_local_upload') { return UWNext_Local_Upload::request(); }
+        if($name==='check_local_upload') { return UWNext_Local_Upload::status($args['upload_id']); }
         $amelia_ability=(class_exists('UWNext_Amelia')?UWNext_Amelia::ability_operation($name,$args):null);
         if($amelia_ability!==null) {
             $tool['read']=in_array($amelia_ability,array('get-appointment','preview-appointment'),true) || ($args['input']['dry_run']??true);
