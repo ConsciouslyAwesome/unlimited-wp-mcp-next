@@ -500,7 +500,7 @@ export const UPSTREAM_TOOLS = [
         "detach": {
           "type": "boolean",
           "default": false,
-          "description": "Queue the exact locally approved command once through WordPress cron; inspect operation_receipt instead of retrying."
+          "description": "Hand off the exact locally approved command once; inspect operation_receipt instead of retrying."
         },
         "approval_id": {
           "type": "string",

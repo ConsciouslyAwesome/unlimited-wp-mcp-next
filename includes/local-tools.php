@@ -2,7 +2,7 @@
 defined('ABSPATH') || exit;
 /** Retain upstream route definitions as private in-process handler descriptors. */
 function uwnext_register_internal_route($namespace,$route,$definition,$override=false) {
-    if($route==='/cli/run') { $definition['args']['detach']=array('type'=>'boolean','default'=>false,'description'=>'Queue the exact locally approved command once through WordPress cron; inspect operation_receipt instead of retrying.'); }
+    if($route==='/cli/run') { $definition['args']['detach']=array('type'=>'boolean','default'=>false,'description'=>'Hand off the exact locally approved command once; inspect operation_receipt instead of retrying.'); }
     if($route==='/file/write') { $definition['args']['content']['maxLength']=1048576; }
     if($route==='/file/edit') {
         $definition['args']['old_content']['minLength']=1;

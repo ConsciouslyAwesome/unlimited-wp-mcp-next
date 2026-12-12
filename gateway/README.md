@@ -47,7 +47,8 @@ unavailable.
 
 The existing Worker wrapper must invoke its `scheduled` handler recurrently
 (e.g. a supported one-minute scheduler) against the same D1 binding; native
-WordPress background jobs must also run. Initial waitUntil is not a replacement
+WordPress handoff must also work (early HTTP response, one-time loopback,
+inline fallback; cron is optional). Initial waitUntil is not a replacement
 for that scheduler. Verify both in isolated staging before claiming unattended
 fleet operation. Migration 0004 is additive and has only been tested locally.
 
