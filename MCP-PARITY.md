@@ -167,3 +167,7 @@ The subsequent native background fallback change reuses the pinned request-detac
 
 
 Exact integrated source `9e59f63ee64ee2479ec31c4bf119130857e1e30d` passed all eight CI checks, 145 gateway regressions, native fixture inline/loopback token and replay tests, WordPress 6.9/7.2 and extracted package checks. CI source audit confirmed no active vendor domain/key dependencies and retained baseline CLI allowlist/notices. Logical staging backup passed exact local restoration and critical-table reread. Live Site is still native v4, not this candidate; hosted backup restoration, matching deployment and unattended fleet acceptance remain open. See PROJECT_STATE.md for checksums and precise environmental blockers.
+
+## December 12 — single-site background cleanup baseline gap
+
+The [September 2 WPVibe 1.16 announcement](https://wpvibe.ai/wpvibe-1-16-update-every-site-from-chat-and-big-jobs-that-actually-finish/) establishes background batched cleanup and a receipt per batch by the pinned baseline. Source confirms the fork retains native cleanup CLI primitives but the hosted orchestrator is update-only. This is a confirmed functional gap; current cross-site cleanup and arbitrary command-list variants are not reliably dated and remain unresolved, not added by inference. A private read-only spam-comment preview passed 25 new synthetic checks in a 248-pass WordPress fixture run, but is neither a public tool nor executable cleanup. See PROJECT_STATE.md for provenance and the execution gate. Post and user cleanup remain unimplemented at the workflow level.
