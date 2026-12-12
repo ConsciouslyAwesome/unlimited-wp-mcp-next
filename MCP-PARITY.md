@@ -164,3 +164,6 @@ The public source now advertises 40 names (35 of current 37 comparator names, pl
 
 
 The subsequent native background fallback change reuses the pinned request-detachment mechanics (early response, protected one-time loopback, inline fallback) with the independent local exact-approval job record, eliminating reliance on a functioning WP-Cron for direct native handoff. Cron remains an optional competing delivery channel; the atomic claim prevents duplicate execution. Isolated fixture tests cover scheduling failure and loopback token replay. Hosted recurring fleet progression and real live lifecycle acceptance remain open.
+
+
+Exact integrated source `9e59f63ee64ee2479ec31c4bf119130857e1e30d` passed all eight CI checks, 145 gateway regressions, native fixture inline/loopback token and replay tests, WordPress 6.9/7.2 and extracted package checks. CI source audit confirmed no active vendor domain/key dependencies and retained baseline CLI allowlist/notices. Logical staging backup passed exact local restoration and critical-table reread. Live Site is still native v4, not this candidate; hosted backup restoration, matching deployment and unattended fleet acceptance remain open. See PROJECT_STATE.md for checksums and precise environmental blockers.
