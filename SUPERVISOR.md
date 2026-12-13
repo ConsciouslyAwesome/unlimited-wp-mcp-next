@@ -20,6 +20,12 @@ DOT is project supervisor; development agents implement and test. DOT may priori
 
 Do not create parallel plans or competing status records. Read the current branch and files each session; treat this handover's snapshot as historical evidence, not a replacement for live state.
 
+## Mandatory scope gate
+
+Scope gate: every assignment, blocker and acceptance test must name the specific WPVibe 1.20.5 capability or required install/recovery operation it directly supports. Sharing a staging host with another application does not establish a dependency. Do not inspect, configure, test, or require unrelated integrations or their helpers. Evaluate the actual effects of the specific operation; use synthetic fixtures and prevent real-recipient or external-service side effects. Hold only the operation with an evidenced unresolved risk, not independent work. A verified exact-site backup and rollback addresses installation recovery; do not conflate installation with later mutating acceptance tests.
+
+Before assigning work or escalating a blocker, record the direct causal connection to baseline functionality or a necessary installation/recovery operation. If none exists, drop it from the active board and advance the next eligible task. Historical notes are evidence, never assignments. Use current state and the controlling plan over old context.
+
 ## Supervisory cycle
 
 1. Verify access, current PR head, draft status, controlling instructions and latest state. Confirm existing developer assignments to avoid duplicate work.
