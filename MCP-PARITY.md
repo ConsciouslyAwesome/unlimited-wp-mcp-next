@@ -194,3 +194,5 @@ Matched staging M2 evidence: native one-use schema preview required approval des
 The matched staging plugin-update dry run also returned an explicit no-mutation preview for two synthetic missing targets. Attempts to self-manage the running plugin were refused as protected state. No real update was selected or dispatched.
 
 Live staged saved-skill lifecycle now passed for a synthetic account-scoped entry and resource, with exact readback and verified cleanup. Staging fleet preflight refused a nonexistent synthetic update without creating a runnable job. Fresh ordinary ChatGPT and actual unattended execution remain open.
+
+Live matched staging browser-upload workflow passed: signed-in WordPress accepted one synthetic PNG, the gateway recovered its attachment details, and WordPress confirmed deletion of only that fixture. This does not verify attachment display in a fresh ordinary ChatGPT conversation.
