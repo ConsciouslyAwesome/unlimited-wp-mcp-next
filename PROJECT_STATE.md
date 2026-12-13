@@ -14,7 +14,7 @@ Draft PR [#6](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/pull/6
 | M4: Matched release candidate | Waiting on M2/M3. | Preserve the verified staged runtime and rollback. Build the final package only after the outstanding baseline gates are resolved. |
 | M5: Release | Not started; owner authority required. | No merge, release or production rollout. |
 
-No development assignment is outstanding at this checkpoint. Continue independent authorized verification when it can close a named baseline gap. Do not repeat the pending ordinary ChatGPT request, reinstall the plugin, republish the gateway, or renew a completed test without a relevant change.
+Dec 13, 17:44 ET: owner-directed sustained Codex lead is active on remaining baseline parity and accessible milestones. A parallel reviewer is assigned the separate gateway-only package and rollback preflight; no live staging change is authorized by that assignment. At a turn or platform limit, resume immediately from this record when accessible work remains. Hourly monitoring is recovery only. Continue independent authorized verification when it can close a named baseline gap. Do not repeat the pending ordinary ChatGPT request, reinstall the plugin, republish the gateway, or renew a completed test without a relevant change.
 
 ## Historical baseline snapshot — Dec 11 ET
 
