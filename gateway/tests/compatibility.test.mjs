@@ -153,3 +153,32 @@ test('image compatibility routes public count and returns a standard MCP result'
  assert.equal(JSON.parse(result.result.content[0].text).results[0].license,'cc0');
  assert.ok((await rpc(env,'search_images',{site_url:A.canonical_url,query:'forest'},'other-user')).error);
 });
+
+test('the gateway detaches confirmed baseline database writes without exposing the internal flag',()=>{
+  const candidate=compatibilityCatalog().find(t=>t.name==='run_wp_cli');
+  assert.equal(candidate.inputSchema.properties.detach,undefined);
+  const site_url=A.canonical_url;
+  for(const command of ['wp search-replace old new wp_posts','db query "UPDATE wp_posts SET post_title = 1"']){
+    assert.deepEqual(translate('run_wp_cli',{site_url,command,confirm_write:true}).args,{command,confirm_write:true,detach:true});
+    assert.equal(translate('run_wp_cli',{site_url,command,confirm_write:false}).args.detach,undefined);
+  }
+  for(const command of ['search-replace old new wp_posts --dry-run','db query "SELECT \'UPDATE\'"','plugin update fixture']){
+    assert.equal(translate('run_wp_cli',{site_url,command,confirm_write:true}).args.detach,undefined);
+  }
+  assert.throws(()=>translate('run_wp_cli',{site_url,command:'plugin list',detach:true}),/Unknown/);
+});
+
+test('an uncertain detached public operation cannot forward the approved command twice',async()=>{
+  const env=await environment(),args={site_url:A.canonical_url,command:'search-replace old new wp_posts',confirm_write:true};let count=0;
+  globalThis.fetch=async(url,init)=>{
+    const {params:q}=JSON.parse(init.body);count++;
+    assert.equal(String(url),A.canonical_url+'/wp-json/unlimited-wp-mcp-next/v1/mcp');
+    assert.equal(q.name,'cli_run');assert.equal(q.arguments.detach,true);assert.equal(q.arguments.command,args.command);
+    if(count===1){assert.equal(q.arguments.approval_id,undefined);return required();}
+    assert.equal(q.arguments.approval_id,approval);throw Error('Synthetic lost queue response');
+  };
+  assert.equal((await rpc(env,'run_wp_cli',args)).result.isError,true);
+  assert.ok((await rpc(env,'run_wp_cli',args)).error);
+  assert.ok((await rpc(env,'run_wp_cli',args)).error);
+  assert.equal(count,2);
+});
