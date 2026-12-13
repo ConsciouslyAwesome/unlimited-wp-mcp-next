@@ -163,6 +163,33 @@ $fleet_core_value=json_decode($fleet_core['stdout']??'',true);
 check(($fleet_core['exit_code']??-1)===0&&($fleet_core_value['version']??'')===get_bloginfo('version'),'fleet version readback works with normal approvals enabled');
 $fleet_plugin=data(tool('cli_run',array('command'=>'plugin status unlimited-wp-mcp-next','confirm_write'=>false)));
 check(($fleet_plugin['code']??'')==='protected_state','fleet observation retains native plugin self-management protection');
+// Exact gateway command against a real installed fixture and synthetic update metadata.
+$fleet_fixture='stock-fleet-fixture.php';
+$fleet_file=WP_PLUGIN_DIR.'/'.$fleet_fixture;
+if(is_file($fleet_file)) { throw new RuntimeException("Unexpected stock fixture collision"); }
+file_put_contents($fleet_file,"<?php\n/*\nPlugin Name: Stock Fleet Fixture\nVersion: 1.0.0\n*/\n",LOCK_EX);
+wp_clean_plugins_cache(false);
+$fleet_offer_filter=static function() use($fleet_fixture) {
+    return (object)array('last_checked'=>time(),'checked'=>array($fleet_fixture=>'1.0.0'),'response'=>array(
+        $fleet_fixture=>(object)array('slug'=>'stock-fleet-fixture','new_version'=>'2.0.0')
+    ),'no_update'=>array(),'translations'=>array());
+};
+add_filter('pre_site_transient_update_plugins',$fleet_offer_filter,PHP_INT_MAX);
+try {
+    $fleet_obs=data(tool('cli_run',array('command'=>'plugin update --all --dry-run','confirm_write'=>false)));
+    $fleet_available=json_decode($fleet_obs['stdout']??'',true);
+    $fleet_stock_offers=array_values(array_filter($fleet_available['updates_available']??array(),static function($offer){return ($offer['slug']??'')==='stock-fleet-fixture';}));
+    check(($fleet_obs['exit_code']??-1)===0&&($fleet_obs['mutation_performed']??true)===false&&count($fleet_stock_offers)===1
+        &&$fleet_stock_offers[0]['current_version']==='1.0.0'&&$fleet_stock_offers[0]['new_version']==='2.0.0',
+        'fleet discovers a positive stock plugin offer in read-only preview');
+    $fleet_write=data(tool('cli_run',array('command'=>'plugin update stock-fleet-fixture --expect-version=2.0.0','confirm_write'=>true,'detach'=>true)));
+    check(($fleet_write['code']??'')==='approval_required'&&get_plugin_data($fleet_file)['Version']==='1.0.0',
+        'offered plugin remains unchanged until its exact approved update');
+} finally {
+    remove_filter('pre_site_transient_update_plugins',$fleet_offer_filter,PHP_INT_MAX);
+    if(is_file($fleet_file)) { unlink($fleet_file); }
+    wp_clean_plugins_cache(false);
+}
 $fleet_detached=data(tool('cli_run',array('command'=>'core version','confirm_write'=>false,'detach'=>true)));
 check(($fleet_detached['code']??'')==='approval_required','a detached request cannot use the fleet observation lane');
 $fleet_confirmed=data(tool('cli_run',array('command'=>'core version','confirm_write'=>true)));
