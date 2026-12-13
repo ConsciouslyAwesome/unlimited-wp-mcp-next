@@ -100,6 +100,14 @@ export function translate(name,input) {
   if(!catalog.has(name)||input&&Object.hasOwn(input,'site'))return null;
   const contract=catalog.get(name);validate(input,contract.inputSchema);
   const {site_url,...args}=input;let target=targets.get(name);
+  if(name==='run_wp_cli'&&args.confirm_write===true) {
+    // Keep the historical background handoff worker-controlled. WordPress
+    // still classifies and previews the exact command and requires approval.
+    const command=args.command.trim().replace(/^wp\s+/,'');
+    const search=/^search-replace\s+/.test(command)&&!/\s--dry-run\b/.test(command);
+    const sql=/^db\s+query\s+['"]?\s*(?:DELETE|UPDATE|DROP|TRUNCATE|ALTER|INSERT|CREATE|RENAME|REPLACE)\b/i.test(command);
+    if(search||sql) args.detach=true;
+  }
   if(name==='rest_api') {
     if(!args.path.startsWith('/')||args.path.startsWith('//')||args.path.includes('://')||args.path.includes('#')||/[\\\x00-\x20]/.test(args.path))throw new Denied('Use a relative WordPress REST path.');
     const url=new URL(args.path,'https://route.invalid');
