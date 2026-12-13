@@ -66,6 +66,10 @@ final class UWNext_Tools {
     public static function listing() {
         return array_values(array_map(function($t){ unset($t['route'],$t['method'],$t['def'],$t['read']);return $t; },self::definitions()));
     }
+    private static function is_fleet_observation($command) {
+        return in_array($command,array('plugin update --all --dry-run','theme update --all --dry-run','core version','core check-update'),true)
+            || (bool) preg_match('/^(?:plugin|theme) status [a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/D',$command);
+    }
     private static function redact_error($value) {
         if(is_array($value)) { return array_map(array(__CLASS__,'redact_error'),$value); }
         if(!is_string($value)) { return $value; }
@@ -158,6 +162,11 @@ final class UWNext_Tools {
             $cli=new UWNext_CLI();
             $policy=$cli->uwnext_preview($req['command']);
             if(is_wp_error($policy)) { return $policy; }
+            // Fleet inventory and version readback use only these native observations.
+            // Keep authentication, capability checks, and the entire write-approval path.
+            $observation=!$approval && empty($req['detach']) && empty($req['confirm_write'])
+                && self::is_fleet_observation($req['command']);
+            if($observation) { return $cli->run($req['command'],false); }
             if(!$approval && empty($req['detach']) && $cli->uwnext_is_read_query($policy)) {
                 // Use the unapproved native path: it retains transaction and SQL restrictions.
                 $result=$cli->run($req['command'],(bool)$req['confirm_write']);
