@@ -1,6 +1,22 @@
 # Unlimited WP MCP Next — Project State
 
-Snapshot: 2026-12-11 (ET); verified against draft PR #6. Follow ACTION_PLAN.md and global AGENTS.md.
+Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
+
+## Current handoff — Dec 13, 5:00 p.m. ET
+
+Draft PR [#6](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/pull/6) targets the WPVibe 1.20.5 replacement. The authorized `9224d04` WordPress package is installed only on `booking.fractalillumination.com`, with the existing v6 gateway unchanged and gateway source matching the package. The immediately prior WordPress rollback ZIP is `9e59f63`; the staging-only Installatron backup is separate from managed D1. The test-only `a570d52` follow-up passed all eight jobs. Production remains untouched.
+
+| Milestone | Current status | Next action or blocker |
+|---|---|---|
+| M1: Staging reconciliation and recovery | Staging versions and WordPress rollback verified; managed D1 recovery blocked. | No same-binding restore capability is verified. Keep the existing binding, gateway and data unchanged. |
+| M2: Integrated acceptance | Live native reads, approvals/receipts, uploads, saved skills and fleet inventory verified; remaining checks pending. | Await the existing fresh ordinary ChatGPT discovery check. Hosted scheduler delivery is blocked; no live third-party update is needed to repeat local evidence. |
+| M3: Historical functional parity | Cleanup components privately verified for bounded fixtures; hosted execution blocked. | Trusted transport, ordinary-writer isolation and actual scheduler delivery remain unverified. Do not enable mutation. A Free-worker scheduler-only change is insufficient: planning already exceeds its cap on four sites. |
+| M4: Matched release candidate | Waiting on M2/M3. | Preserve the verified staged runtime and rollback. Build the final package only after the outstanding baseline gates are resolved. |
+| M5: Release | Not started; owner authority required. | No merge, release or production rollout. |
+
+No development assignment is outstanding at this checkpoint. Continue independent authorized verification when it can close a named baseline gap. Do not repeat the pending ordinary ChatGPT request, reinstall the plugin, republish the gateway, or renew a completed test without a relevant change.
+
+## Historical baseline snapshot — Dec 11 ET
 
 ## Controlling objective
 
