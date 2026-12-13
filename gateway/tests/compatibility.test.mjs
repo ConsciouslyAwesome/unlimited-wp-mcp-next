@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {test,afterEach} from 'node:test';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
+import {hash,stable} from '../src/security.js';
 import gateway from '../src/index.js';
 import {compatibilityCatalog,translate,baselinePaths} from '../src/compatibility.js';
 import {BASELINE_ROUTES} from '../src/baseline-routes.generated.js';
@@ -168,6 +169,20 @@ test('the gateway detaches confirmed baseline database writes without exposing t
   assert.throws(()=>translate('run_wp_cli',{site_url,command:'plugin list',detach:true}),/Unknown/);
 });
 
+test('public CLI detaches a confirmed CTE mutation and keeps CTE reads synchronous',()=>{
+  const site_url=A.canonical_url;
+  for(const [statement, expected] of [
+    ['WITH chosen AS (SELECT 1 AS id) UPDATE fixture SET title = 2 WHERE id IN (SELECT id FROM chosen)',true],
+    ['WITH a AS (SELECT 1), b AS (SELECT * FROM a) DELETE FROM fixture WHERE id IN (SELECT * FROM b)',true],
+    ["WITH a AS (SELECT ') UPDATE' AS label) SELECT label FROM a",undefined],
+    ['WITH a AS (SELECT 1) /* UPDATE */ SELECT * FROM a FOR UPDATE',undefined],
+  ]) {
+    const command='db query "'+statement+'"';
+    assert.equal(translate('run_wp_cli',{site_url,command,confirm_write:true}).args.detach,expected);
+    assert.equal(translate('run_wp_cli',{site_url,command,confirm_write:false}).args.detach,undefined);
+  }
+});
+
 test('an uncertain detached public operation cannot forward the approved command twice',async()=>{
   const env=await environment(),args={site_url:A.canonical_url,command:'search-replace old new wp_posts',confirm_write:true};let count=0;
   globalThis.fetch=async(url,init)=>{
@@ -181,4 +196,23 @@ test('an uncertain detached public operation cannot forward the approved command
   assert.ok((await rpc(env,'run_wp_cli',args)).error);
   assert.ok((await rpc(env,'run_wp_cli',args)).error);
   assert.equal(count,2);
+});
+
+test('public MCP holds a matching legacy request even after expiry without forwarding or consuming it',async()=>{
+  const env=await environment(), sql=env.DB.sql;
+  const args={command:'db query "WITH a AS (SELECT 1) UPDATE fixture SET title = 2"',confirm_write:true};
+  const grant=sql.prepare('SELECT credential_id FROM oauth_connections WHERE user_id=? AND site_id=?').get(user,A.site_id).credential_id;
+  const key=await hash(stable([user,A.site_id,grant,'cli_run',args]));
+  let forwarded=0;
+  globalThis.fetch=async()=>{forwarded++;return success();};
+  for(const expiry of [Date.now()+600000,Date.now()-1]) {
+    sql.prepare('INSERT OR REPLACE INTO compat_pending VALUES(?,?,?,?)').run(key,'opaque','opaque',expiry);
+    const before=sql.prepare('SELECT * FROM compat_pending').get();
+    const out=await rpc(env,'run_wp_cli',{site_url:A.canonical_url,...args});
+    assert.equal(out.error.code,-32009);
+    assert.equal(forwarded,0);
+    assert.deepEqual(sql.prepare('SELECT * FROM compat_pending').get(),before);
+  }
+  await rpc(env,'run_wp_cli',{site_url:B.canonical_url,...args});
+  assert.equal(forwarded,1);
 });

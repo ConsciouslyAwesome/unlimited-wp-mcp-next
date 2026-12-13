@@ -271,7 +271,7 @@ final class UWNext_Tools {
             $preview=self::theme_snapshot();if(is_wp_error($preview)){return $preview;}
         }
         if($name==='cli_run') {
-            $preview=(new UWNext_CLI())->uwnext_preview($request['command']);
+            $preview=(new UWNext_CLI())->uwnext_preview($request['command'], !empty($request['detach']) && !empty($request['confirm_write']));
             if(is_wp_error($preview)) { return $preview; }
         }
         $id=UWNext_Store::id();

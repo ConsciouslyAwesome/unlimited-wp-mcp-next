@@ -331,7 +331,16 @@ async function compatibilityCall(env,user,operation,origin) {
   if(!def)throw new Denied('This adapter has no installed WordPress handler.');
   const write=def.annotations?.readOnlyHint!==true;
   for(const k of Object.keys(operation.args))if(k==='approval_id'||!Object.hasOwn(def.inputSchema.properties,k))throw new Denied('Unknown handler argument: '+k);
-  const key=await hash(stable([user,site.site_id,c.credential_id,operation.name,operation.args]));
+  const requestKey=args=>hash(stable([user,site.site_id,c.credential_id,operation.name,args]));
+  if(operation.publicName==='run_wp_cli'&&operation.args.detach===true) {
+    const legacyArgs={...operation.args};
+    delete legacyArgs.detach;
+    const legacyKey=await requestKey(legacyArgs);
+    if(await first(env,'SELECT request_hash FROM compat_pending WHERE request_hash=?',legacyKey)) {
+      throw new Denied('An earlier gateway request exists for this exact operation. Check its approval and operation receipt before proceeding.',-32009);
+    }
+  }
+  const key=await requestKey(operation.args);
   const scope={...credentialScope(user,site,c.credential_id),request_hash:key};
   const pending=write?await first(env,'SELECT * FROM compat_pending WHERE request_hash=?',key):null;
   if(pending&&pending.expires_at<=Date.now()) {
@@ -339,7 +348,7 @@ async function compatibilityCall(env,user,operation,origin) {
     throw new Denied('The prior approval expired. Nothing was forwarded. Request a fresh approval for the intended operation.',-32009);
   }
   const approval=pending?(await open(env,pending.approval_ciphertext,pending.approval_iv,scope)).approval_id:undefined;
-  const result=await call(env,user,operation.name,{site:site.site_id,...operation.args,...(approval?{approval_id:approval}:{})},origin);
+  const result=await call(env,user,operation.name,{site:site.site_id,...operation.args,...(approval?{approval_id:approval}:{})},origin,c.credential_id);
   const required=approvalPayload(result.body);
   if(required) {
     const encrypted=await seal(env,{approval_id:required.payload.approval_id},scope);

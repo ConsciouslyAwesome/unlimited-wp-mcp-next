@@ -167,6 +167,13 @@ if(($argv[1]??'')==='sql'){
     $sql='db query "SELECT 1 AS uwnext_parity"';
     $preview=$cli->uwnext_preview($sql);
     check($cli->uwnext_is_read_query($preview),'harmless alias in a table-free literal SELECT passes native classification');
+    $cte="WITH a AS (SELECT 1 AS id) UPDATE wp_posts SET post_title='fixture' WHERE ID IN (SELECT id FROM a)";
+    $command='db query "'.$cte.'"';
+    $reader=new UWNext_CLI();
+    check($reader->uwnext_preview($command)===null,'ordinary CTE classification preserved');
+    $policy=$reader->uwnext_preview($command,true);
+    check($policy['operation']==='db_query_with' && $policy['dry_run']['sql']===$cte,'confirmed detached CTE binds exact SQL preview');
+    check(!UWNext_SQL_Approvals::eligible($policy),'detached CTE cannot use remembered SQL');
     foreach(array(
         'WITH probe AS (SELECT 1 AS value) SELECT value FROM probe',
         'WITH RECURSIVE seq AS (SELECT 1 AS n UNION ALL SELECT n+1 FROM seq WHERE n<3) SELECT n FROM seq',

@@ -16,6 +16,14 @@ Draft PR [#6](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/pull/6
 
 Dec 13, 17:44 ET: owner-directed sustained Codex lead is active on remaining baseline parity and accessible milestones. A parallel reviewer is assigned the separate gateway-only package and rollback preflight; no live staging change is authorized by that assignment. At a turn or platform limit, resume immediately from this record when accessible work remains. Hourly monitoring is recovery only. Continue independent authorized verification when it can close a named baseline gap. Do not repeat the pending ordinary ChatGPT request, reinstall the plugin, republish the gateway, or renew a completed test without a relevant change.
 
+### Active development checkpoint following 0230490
+
+M3, single-site CTE writes: pinned 1.20.5 documents WITH ... UPDATE in the CLI database handler and selects mutations in its detached-operations classifier. At 0230490 the public translator omitted detach. Selecting detach alone requested exact approval and queued the command, but real WordPress cron recorded failed and the synthetic draft stayed unchanged. The native preview had no operation/SQL snapshot. The correction builds the existing exact WITH preview only for explicitly confirmed detached CTE UPDATE/DELETE when the native parser agrees in both escape modes. Public routing selects the outer mutation and keeps read CTEs synchronous. Remembered SQL is ineligible.
+
+Two independent WordPress 7.2 installations using the SQLite AST drop-in passed public run_wp_cli, exact WordPress approval, one queue, actual wp-cron.php, independent target/survivor readback and gateway operation_receipt polling for UPDATE and DELETE. A second cron pass added no receipt. The legacy SQLite translator has no WITH dispatch. No live MySQL, staging or ordinary ChatGPT CTE acceptance was performed. Runnable regressions: (cd gateway && npm test), php tests/approvals.php sql. 149 gateway checks and 34 focused native SQL checks passed.
+
+Release preparation: same-owner/site/grant pre-detach compat_pending presence, including an expired record, blocks the changed public call before forwarding. The reference is left intact. This guard cannot reconcile in-flight requests, absent rows or queued/uncertain native jobs at cutover or rollback. Supervisor is holding publication. The earlier gateway-only preflight covers 831fe27 only. The CTE correction requires matching PHP and gateway components. M1 same-binding D1 recovery and M2 ordinary-chat discovery remain blocked/awaiting. Private bulk cleanup remains disabled pending trusted delivery and ordinary-writer isolation. M4 packaging awaits M2/M3. M5 requires owner authority.
+
 ## Historical baseline snapshot — Dec 11 ET
 
 ## Controlling objective
