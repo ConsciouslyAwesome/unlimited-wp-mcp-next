@@ -34,6 +34,12 @@ A separate disposable run changed the queued target to held through WordPress mo
 
 The separately seeded all_spam selector also passed the same complete local path: it selected exactly the one spam comment, kept the approved control out of the plan, obtained its own one-use approval, trashed only the selected comment, returned the completed receipt and dispatched once across repeated ticks. Driver: uwnext-native-fleet.singleton-spam/proof.mjs. This verifies the minimum all-spam selection with trash disposition in the disabled candidate. Larger selections, permanent disposition and hosted use are outside this result.
 
+### Dec 14 — typed-post cron decision and batch approval evidence
+
+The 14 local copies of local-cleanup-review-runner.php have identical SHA-256 3ad6d1240aeba14523323c8b2db043e66df539f49cc249efaf38f279209a4b6b. UWNext_Private_Cleanup_Chunk::run requires an in-memory SQLite main database, CLI fixture mode and a supplied dispatch spy. It has no cron registration; a fresh PHP process cannot reopen that in-memory approval/receipt store. The older restart harness substitutes a file-backed fixture gate. It cannot prove the unchanged runner across actual cron. The private comment job handler consumes its approval before enqueueing, while the typed post runner verifies and consumes its own still-present approved row. Connecting them directly would break that contract. No gate was modified, post deletion attempted, or stale-post/no-replay result claimed.
+
+Independent pinned capability: 1.20.5 directs bulk comment cleanup above roughly 25 to start_fleet_job. On a new disposable WordPress 7.2 install the private all-spam entry selected exactly 26 synthetic spam comments. Exact approval of the first chunk, followed by real wp-cron.php, trashed precisely its 25 members. The other selected comment stayed spam; the unrelated approved control remained intact. The second chunk received a distinct operation ID and its receipt remained approval_requested across subsequent cron and scheduler passes. Only one approved dispatch occurred. Reproduction driver: uwnext-native-fleet.spam-boundary/proof.mjs. Hosted ingress, scheduler and ordinary-writer isolation remain unverified. No product runtime change.
+
 ## Historical baseline snapshot — Dec 11 ET
 
 ## Controlling objective
