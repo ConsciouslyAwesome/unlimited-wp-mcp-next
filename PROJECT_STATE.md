@@ -16,6 +16,10 @@ The existing exact runtime measurement was 53 D1 calls for four-site planning an
 
 **Owner decision, Dec 14:** Keep existing hosting unchanged for now. Do not contact Support on the proposed inquiry, move the database or gateway, publish, or purchase capacity. Hosted scheduling and in-place recovery remain unresolved; continue independent local acceptance where it closes a confirmed baseline gap. Do not repeat the support question on routine checks.
 
+### Remaining single-site user cleanup evidence
+
+Existing disposable tests cover native WordPress deletion with and without reassignment, the typed approval/runner with a spy, and scoped receipt persistence separately. They do not cover one exact queued real subscriber deletion through the private typed claim. The public detached selector does not admit user deletion, and a generic selector change would skip the specific verification boundary; it is not a valid test shortcut. The smallest remaining approved local proof is the existing private typed claim on one new isolated nonprivileged subscriber, with reviewed exact user and built-in usermeta footprint, no authored posts/links, and direct absence checks for user, usermeta, posts and links before marking the scoped receipt complete. Keep the native last-admin refusal, no replay, strict no egress, and do not promote a fixture adapter as runtime acceptance. One read-only agent pass verified existing artifacts without executing user deletion. No hosting or runtime changes.
+
 ## Current handoff — Dec 13, 5:00 p.m. ET
 
 Draft PR [#6](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/pull/6) targets the WPVibe 1.20.5 replacement. The authorized `9224d04` WordPress package is installed only on `booking.fractalillumination.com`, with the existing v6 gateway unchanged and gateway source matching the package. The immediately prior WordPress rollback ZIP is `9e59f63`; the staging-only Installatron backup is separate from managed D1. The test-only `a570d52` follow-up passed all eight jobs. Production remains untouched.
