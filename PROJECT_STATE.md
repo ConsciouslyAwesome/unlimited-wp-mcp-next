@@ -6,7 +6,9 @@ Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below sup
 
 The exclusive disposable WordPress 7.2 fixture restored its SQLite backup into a separate database before the test. A fresh cron process then ran only the approved cleanup job. Independent readback verified that its exact synthetic trashed page was deleted, the unrelated survivor row was unchanged, no target dependencies remained, and repeat processing did not dispatch a second deletion. No HTTP or mail was attempted. The reserved receipt stayed `uncertain`, not completed; only the isolated bare-page experiment passed. This does not establish a completed receipt contract or safe writer isolation on shared hosting. Cleanup stays disabled; no staging or production changes.
 
-The Codex continuation is idle; the bounded local verification finished. M3 still needs trustworthy completion/readback and shared-host writer safety before enabling cleanup. M2 ordinary ChatGPT acceptance and hosted scheduler delivery remain open. No staging cutover, merge, release, or production action authorized here.
+A subsequent disposable fixture reused the existing encrypted typed receipt and scoped completion ledger with direct readback of the target and four dependency relationships. Both controls passed through fresh cron after backup restoration: (1) exact authorized deletion reported `completed` only to the authorized scope, and (2) injected receipt persistence failure after deletion remained `uncertain` / no retry, with the ledger at `started`. Both cases preserved the survivor, denied a foreign grant, dispatched once, and attempted no HTTP or mail. Fixture-only adapter; unmodified repository runtime. This establishes local receipt behavior, not shared-host writer isolation.
+
+M3 local bare-page completion is verified; shared-host writer isolation and hosted scheduler delivery remain blocked. M2 ordinary ChatGPT acceptance is still awaiting evidence. No staging cutover, merge, release, or production action authorized here.
 
 ## Current handoff — Dec 13, 5:00 p.m. ET
 
