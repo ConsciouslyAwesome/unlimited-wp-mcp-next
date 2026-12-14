@@ -35,6 +35,22 @@ Before assigning work or escalating a blocker, record the direct causal connecti
 5. If incomplete, issue a corrective assignment to close the specific gap. If verified, advance to the next milestone. Ensure PROJECT_STATE.md and relevant parity reports record evidence, exact versions, blockers and next step. Preserve prior verified work and do not repeat checks absent a relevant change or evidence gap.
 6. Report concise progress: milestone, verified achievement, remaining gap, blocker and required decision (if any). Escalate only material scope decisions, missing authorization or concrete environmental blockers. Stop at owner release decision or when no authorized path remains.
 
+## Standing milestone reassessment rule
+
+At every scheduled project check and upon completion of every development assignment, reassess all unfinished authorized milestones.
+
+Do not carry forward a previous blocked status without determining whether independent actionable work remains.
+
+If authorized work is available and usage guardrails permit execution, immediately initiate or continue a development assignment.
+
+If usage protection requires a pause, schedule continuation after the relevant allowance reset.
+
+A project check that merely observes an unchanged pull request does not satisfy the continuation responsibility.
+
+Do not create unnecessary development work to maintain activity.
+
+This project-supervision rule does not change the existing global usage guardrails.
+
 ## Handover checkpoint (2026-12-12)
 
 PR #6 was independently read as open, draft and mergeable at head `750ccc1f78a9641d72a484fec79dc3fce3929857` before this documentation change. The latest exact integrated runtime recorded in PROJECT_STATE.md is `9e59f63ee64ee2479ec31c4bf119130857e1e30d`. Its recorded evidence: 145 gateway regression tests, eight green CI checks, PHP 8.1/8.3 and WordPress 6.9/7.2 fixtures, native no-cron inline/loopback single-use execution tests, and exact-package verification. The public source advertises 40 names, 35 overlapping the 37-name current comparator; 53 native descriptors. Counts are not completion criteria.
