@@ -208,6 +208,30 @@ do_action('uwnext_job',$job_id);
 $job_again=data(tool('operation_receipt',array('operation_id'=>$job_id)));
 check(count($job_again)===count($job_events)&&!UWNext_Store::get('job',$job_id),'background job is single-use with no automatic retry');
 
+// Exercise the shipped detached CLI path with disposable accounts and drafts.
+$source_user=wp_create_user('fixture_reassign_source',wp_generate_password());
+$recipient_user=wp_create_user('fixture_reassign_recipient',wp_generate_password());
+if(!is_int($source_user)||!is_int($recipient_user)) { throw new RuntimeException('Could not create reassignment fixture accounts'); }
+$owned_draft=wp_insert_post(array('post_title'=>'Reassign fixture','post_status'=>'draft','post_author'=>$source_user),true);
+if(is_wp_error($owned_draft)) { throw new RuntimeException('Could not create reassignment fixture draft'); }
+$transfer=array('command'=>"user delete $source_user --reassign=$recipient_user",'confirm_write'=>true,'detach'=>true);
+$gate=data(tool('cli_run',$transfer));
+$operation=$gate['data']['approval_id']??'';
+check(($gate['code']??'')==='approval_required'&&UWNext_Admin::approve($operation,$admin->ID),'user reassignment requires exact approval');
+$changed=$transfer;
+$changed['command']="user delete $source_user --reassign=".$admin->ID;
+$refusal=tool('cli_run',$changed+array('approval_id'=>$operation));
+check(!empty($refusal['result']['isError'])&&!UWNext_Store::get('job',$operation),'changing the approved recipient cannot queue reassignment');
+$queued=data(tool('cli_run',$transfer+array('approval_id'=>$operation)));
+check(($queued['status']??'')==='queued'&&!UWNext_Store::get('approval',$operation)&&(int)get_post_field('post_author',$owned_draft)===$source_user,'approved transfer queues once before ownership changes');
+do_action('uwnext_job',$operation);
+check(!get_userdata($source_user)&&get_userdata($recipient_user)&&(int)get_post_field('post_author',$owned_draft)===$recipient_user&&get_post_status($owned_draft)==='draft','native worker removes the source account and reassigns its draft');
+check((int)get_post_field('post_author',$fixture_post_id)===(int)$admin->ID,'unrelated fixture draft keeps its owner');
+$transfer_receipt=data(tool('operation_receipt',array('operation_id'=>$operation)));
+check(array_column($transfer_receipt,'status')===array('approval_requested','approved','consumed','queued','started','completed'),'reassignment has a single complete operation history');
+do_action('uwnext_job',$operation);
+check(!UWNext_Store::get('job',$operation)&&data(tool('operation_receipt',array('operation_id'=>$operation)))===$transfer_receipt,'second delivery leaves the completed reassignment receipt unchanged');
+
 $inline_args=array('command'=>'db query "UPDATE {prefix}migration_fixture SET value=\'inline-background\' WHERE id=1"','detach'=>true);
 $inline_gate=data(tool('cli_run',$inline_args));$inline_id=$inline_gate['data']['approval_id']??'';
 check(UWNext_Admin::approve($inline_id,$admin->ID),'approve isolated inline background fixture');
