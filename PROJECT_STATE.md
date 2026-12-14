@@ -48,6 +48,16 @@ Independent pinned capability: 1.20.5 directs bulk comment cleanup above roughly
 
 Before any mutating candidate: exercise the private handoff first with a dispatch spy and a fresh process, proving one approved job yields at most one dispatch across competing deliveries, stale/restored targets and scope/digest/expiry mismatches produce zero dispatches, and failure after claim/reservation cannot cause a replay or a false completed receipt. A lost queue insertion after approval consumption must remain held. A real synthetic deletion still requires independently verified writer exclusion through validation and mutation. No new mutation trial was warranted at this checkpoint.
 
+### Dec 14 — offline post queue dispatch-spy checkpoint
+
+Three independent WordPress 7.2 SQLite fixtures each requested and approved one exact detached cli_run through the native MCP handler, used the real approval compare-and-consume and enqueue, and claimed the job through UWNext_Jobs::run in a fresh PHP process. A fixture-only preview bound the full command, confirm_write and detach with the trashed page row, metadata and verified absence of children, comments and term links. Only the disposable worker dispatch tail was replaced with footprint comparison and a local counting spy; its mutation sink was removed. No new route or second approval. This proves a bounded handoff design, not installation of the typed runner or its full audited review policy.
+
+- Matching job: queued → started → spy_observed; one invocation across two worker calls. Both posts remained present.
+- Restored target: queued → state_changed; zero invocations across two worker calls. The restored draft and control remained present.
+- Simulated process loss immediately after started and before the spy: process exited 73; a second fresh worker found no job. Scoped native receipt ended at started, zero invocations, no completed event; both posts remained present. The existing write lock remained for reconciliation. This demonstrates a held uncertain outcome, not automated lock recovery. No lock was cleared or approval recreated.
+
+In all cases the original approval was absent and the job present immediately after enqueue, and both rows were absent after claim. Native MCP receipt queries, separate post readback, and direct read-only lock counts verified the results. Local evidence directories: uwnext-native-fleet.postspy-normal, uwnext-native-fleet.postspy-drift, uwnext-native-fleet.postspy-interrupted. No product runtime changed. Next bounded proof: apply the existing private typed review verifier and typed receipt reservation/readback to the already-claimed sealed job in a spy-only fixture, holding any incomplete receipt for reconciliation. Ordinary-writer isolation remains a prerequisite for mutation.
+
 ## Historical baseline snapshot — Dec 11 ET
 
 ## Controlling objective
