@@ -232,6 +232,23 @@ check(array_column($transfer_receipt,'status')===array('approval_requested','app
 do_action('uwnext_job',$operation);
 check(!UWNext_Store::get('job',$operation)&&data(tool('operation_receipt',array('operation_id'=>$operation)))===$transfer_receipt,'second delivery leaves the completed reassignment receipt unchanged');
 
+// A recipient can disappear after approval but before the worker runs.
+$missing_recipient=wp_create_user('fixture_departed_recipient',wp_generate_password());
+if(!is_int($missing_recipient)) { throw new RuntimeException('Could not create disposable recipient'); }
+// The preceding successful transfer left $recipient_user owning $owned_draft.
+$stale_args=array('command'=>"user delete $recipient_user --reassign=$missing_recipient",'confirm_write'=>true,'detach'=>true);
+$stale_gate=data(tool('cli_run',$stale_args));
+$stale_op=$stale_gate['data']['approval_id']??'';
+if(($stale_gate['code']??'')!=='approval_required'||!UWNext_Admin::approve($stale_op,$admin->ID)) { throw new RuntimeException('Expected exact approval for stale-recipient fixture'); }
+$stale_queue=data(tool('cli_run',$stale_args+array('approval_id'=>$stale_op)));
+if(($stale_queue['status']??'')!=='queued'||!wp_delete_user($missing_recipient)) { throw new RuntimeException('Could not prepare queued recipient change'); }
+do_action('uwnext_job',$stale_op);
+$failure_receipt=data(tool('operation_receipt',array('operation_id'=>$stale_op)));
+check(array_column($failure_receipt,'status')===array('approval_requested','approved','consumed','queued','started','failed'),'missing recipient persists a terminal failure');
+do_action('uwnext_job',$stale_op);
+check(!UWNext_Store::get('job',$stale_op)&&data(tool('operation_receipt',array('operation_id'=>$stale_op)))===$failure_receipt,'repeated delivery preserves the failed operation receipt');
+check(get_userdata($recipient_user)&&(int)get_post_field('post_author',$owned_draft)===$recipient_user,'failed reassignment preserves the source account and its draft');
+
 $inline_args=array('command'=>'db query "UPDATE {prefix}migration_fixture SET value=\'inline-background\' WHERE id=1"','detach'=>true);
 $inline_gate=data(tool('cli_run',$inline_args));$inline_id=$inline_gate['data']['approval_id']??'';
 check(UWNext_Admin::approve($inline_id,$admin->ID),'approve isolated inline background fixture');
