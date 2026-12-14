@@ -2,6 +2,12 @@
 
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
+## Dec 14 — isolated background post-cleanup verification
+
+The exclusive disposable WordPress 7.2 fixture restored its SQLite backup into a separate database before the test. A fresh cron process then ran only the approved cleanup job. Independent readback verified that its exact synthetic trashed page was deleted, the unrelated survivor row was unchanged, no target dependencies remained, and repeat processing did not dispatch a second deletion. No HTTP or mail was attempted. The reserved receipt stayed `uncertain`, not completed; only the isolated bare-page experiment passed. This does not establish a completed receipt contract or safe writer isolation on shared hosting. Cleanup stays disabled; no staging or production changes.
+
+The Codex continuation is idle; the bounded local verification finished. M3 still needs trustworthy completion/readback and shared-host writer safety before enabling cleanup. M2 ordinary ChatGPT acceptance and hosted scheduler delivery remain open. No staging cutover, merge, release, or production action authorized here.
+
 ## Current handoff — Dec 13, 5:00 p.m. ET
 
 Draft PR [#6](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/pull/6) targets the WPVibe 1.20.5 replacement. The authorized `9224d04` WordPress package is installed only on `booking.fractalillumination.com`, with the existing v6 gateway unchanged and gateway source matching the package. The immediately prior WordPress rollback ZIP is `9e59f63`; the staging-only Installatron backup is separate from managed D1. The test-only `a570d52` follow-up passed all eight jobs. Production remains untouched.
