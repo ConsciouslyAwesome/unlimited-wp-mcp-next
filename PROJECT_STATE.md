@@ -10,6 +10,10 @@ A subsequent disposable fixture reused the existing encrypted typed receipt and 
 
 M3 local bare-page completion is verified; shared-host writer isolation and hosted scheduler delivery remain blocked. M2 ordinary ChatGPT acceptance is still awaiting evidence. No staging cutover, merge, release, or production action authorized here.
 
+### Fleet hosting capacity: bounded review
+
+The existing exact runtime measurement was 53 D1 calls for four-site planning and 67 for two-site dispatch; four-site planning is not the only affected lane. The current [D1 limits](https://developers.cloudflare.com/d1/platform/limits/#batch-limits) count one `db.batch()` against the 50-call Free invocation cap, not each statement individually. Combining duplicate registry/grant reads within each existing validation checkpoint is a candidate only: independently keep both authorization reads across token issuance and transport, preserve exact alias/identity/grant and error ordering, and do not cache across external interactions. A four-site static estimate is 37 before further batching; no fresh measurement or full fleet fit was established. Keep the dispatch locks and uncertainty/reconciliation rules unchanged. This does not establish a native managed trigger: [Sites schedules](https://help.openai.com/en/articles/20001339-creating-and-using-chatgpt-sites#schedule-updates-to-a-site) are cloud tasks and cannot inherit visitor-approved app access. Same-binding database recovery and scheduled execution are separate blockers. No runtime or staging changes.
+
 ## Current handoff — Dec 13, 5:00 p.m. ET
 
 Draft PR [#6](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/pull/6) targets the WPVibe 1.20.5 replacement. The authorized `9224d04` WordPress package is installed only on `booking.fractalillumination.com`, with the existing v6 gateway unchanged and gateway source matching the package. The immediately prior WordPress rollback ZIP is `9e59f63`; the staging-only Installatron backup is separate from managed D1. The test-only `a570d52` follow-up passed all eight jobs. Production remains untouched.
