@@ -32,6 +32,8 @@ On resumption the interrupted fixture had only approval_requested, no queued job
 
 A separate disposable run changed the queued target to held through WordPress moderation before cron. Cron recorded state_changed before starting cleanup, the fleet reported failed, the target stayed held and the survivor stayed approved. A further tick issued no second dispatch. Reproduction drivers on the assigned computer: uwnext-native-fleet.singleton-resume/proof.mjs and uwnext-native-fleet.singleton-drift/proof.mjs; both use the private dormant review source, real WordPress 7.2 and SQLite AST. The gateway scheduler was invoked locally and the native transport was a fixture bridge. This closes the local singleton execution and pre-cron drift checks. Trusted hosted ingress, actual hosted scheduling, and exclusion of ordinary writers between validation and mutation remain open. No private runtime was promoted or deployed.
 
+The separately seeded all_spam selector also passed the same complete local path: it selected exactly the one spam comment, kept the approved control out of the plan, obtained its own one-use approval, trashed only the selected comment, returned the completed receipt and dispatched once across repeated ticks. Driver: uwnext-native-fleet.singleton-spam/proof.mjs. This verifies the minimum all-spam selection with trash disposition in the disabled candidate. Larger selections, permanent disposition and hosted use are outside this result.
+
 ## Historical baseline snapshot — Dec 11 ET
 
 ## Controlling objective
