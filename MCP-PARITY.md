@@ -170,7 +170,7 @@ Exact integrated source `9e59f63ee64ee2479ec31c4bf119130857e1e30d` passed all ei
 
 ## December 14 — background cleanup evidence update
 
-The disabled local workflow proved bounded spam trashing and per-chunk approval: the first approved chunk moved 25 of 26 synthetic spam comments, leaving the last behind its own approval. A separate, exclusive WordPress 7.2 fixture using real cron removed exactly one reviewed bare synthetic page, preserved its unrelated survivor, and did not dispatch again on repeat. That fixture deliberately retained an `uncertain` receipt; a completed receipt and writer isolation on an ordinary host remain unverified. This is not hosted parity for post/user cleanup, and no cleanup mode was enabled on staging.
+The disabled local workflow proved bounded spam trashing and per-chunk approval: the first approved chunk moved 25 of 26 synthetic spam comments, leaving the last behind its own approval. A separate, exclusive WordPress 7.2 fixture using real cron removed exactly one reviewed bare synthetic page, preserved its unrelated survivor, and did not dispatch again on repeat. That first fixture retained an `uncertain` receipt. A subsequent fixture using the existing typed receipt finalizer returned a scoped `completed` result on success; injected persistence failure remained `uncertain` without replay, and a foreign grant was denied in both cases. This proves local receipt behavior only; ordinary-host writer isolation remains unverified. This is not hosted parity for post/user cleanup, and no cleanup mode was enabled on staging.
 
 ## December 12 — single-site background cleanup baseline gap
 
