@@ -2,6 +2,12 @@
 
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
+## Dec 15, 1:26 p.m. ET — ordinary ChatGPT guarded SQL read passed
+
+The owner independently ran ordinary ChatGPT staging `run_wp_cli` with `confirm_write: false` and the exact `wp db query "SELECT 1 AS uwnext_acceptance"` against `https://booking.fractalillumination.com`. The one row returned `uwnext_acceptance: "1"`, tier `read`, exit code `0`, empty stderr. No approval, reconnection, table read, or mutation. This passes the public-client-to-native guarded read path for a constant query; it does not prove approval handling for writes or hosted background execution. Do not repeat without a relevant change.
+
+Next M2 check: ordinary-client explicit preview. The Dec 13 Dot test already established the two-missing-slug native dry-run path without selecting a real plugin. Use the same staging connection and the exact synthetic-only `wp plugin update uwnext-acceptance-fixture-a-261215 uwnext-acceptance-fixture-b-261215 --dry-run` with `confirm_write: false`. Accept only explicit dry-run / preview, `mutation_performed: false`, no updates, and exact fixture targets skipped as not found. Stop on a real installed target, unexpected update, approval, reconnect, error or missing preview metadata. This does not test real offered updates, approval execution or overnight scheduling. No changes authorized.
+
 ## Dec 15, 1:22 p.m. ET — ordinary ChatGPT fleet dashboard inventory passed
 
 The owner independently called `show_fleet_dashboard` with `{}` in ordinary ChatGPT via **Unlimited WP MCP Next — Staging**. The sole inventory URL was `https://booking.fractalillumination.com`, with `updates: []`, `truncated: false` and `jobs: []`; no errors, approvals, job starts or applied updates. This passes read-only inventory for the current one-site registry with no reported offers or jobs. It does not prove nonempty offer handling, multi-site dispatch, browser job status or unattended execution. Do not repeat it absent a relevant change.
