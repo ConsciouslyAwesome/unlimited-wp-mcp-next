@@ -2,6 +2,10 @@
 
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
+## Dec 15 — detached CTE UPDATE passed on MySQL 8.4
+
+[GitHub Actions push run 49591916785](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/actions/runs/49591916785), job `152711355767`, passed at test-only commit `d6a98c5256c1414045cf635369bb993b03c50923`. Stock WordPress 7.2 `wpdb` with `mysqli` connected to MySQL 8.4.13 over a private Unix socket in network-disabled fixture containers. The native MCP request required exact approval; a separate fresh WordPress cron process changed exactly one synthetic draft, preserved the survivor, and produced one completed scoped receipt. Direct database readback confirmed the consumed job was gone. A second cron process left both rows and the receipt unchanged. The first run reached completion but failed a grouped fixture readback using an options cache local to the test process; the final independent readback did not weaken acceptance. No runtime, staging, production or hosting change. This does not establish MySQL acceptance for the separate CTE DELETE case, the ordinary ChatGPT gateway or hosted scheduling.
+
 ## Dec 14 evening — local MySQL recovery checkpoint
 
 For WPVibe 1.20.5 detached single-site CTE UPDATE, [MariaDB documents the exact syntax starting at 12.3](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/changing-deleting-data/update), so the cached 11.8.9 is not an eligible positive-control engine. [MySQL 8.4 documents the syntax](https://dev.mysql.com/doc/refman/8.4/en/update.html). Oracle MySQL Community Server 8.4.13, PHP 8.4.28 `mysqli`, and Bookworm `libaio.so.1` were unpacked only into the disposable workspace from artifacts whose hashes matched signed metadata. The private PHP process verified `mysqli`; MySQL initialized a mode-0700 synthetic data directory with TCP and X Plugin disabled. There was no system PHP, staging or production change.
