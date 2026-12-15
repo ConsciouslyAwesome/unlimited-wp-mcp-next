@@ -36,11 +36,13 @@ function fixture_cron($core) {
     $child = proc_open(array(PHP_BINARY, $core . '/wp-cron.php'), array(), $pipes);
     fixture_require(is_resource($child) && proc_close($child) === 0, 'WordPress cron process failed');
 }
-function fixture_titles($ids) {
-    foreach ($ids as $id) {
-        clean_post_cache($id);
+function fixture_check_titles($ids, $expected, $phase) {
+    global $wpdb;
+    foreach ($ids as $index => $id) {
+        $actual = $wpdb->get_var($wpdb->prepare("SELECT post_title FROM {$wpdb->posts} WHERE ID=%d", $id));
+        $role = $index === 0 ? 'target' : 'survivor';
+        fixture_require($actual === $expected[$index], "$phase $role title: " . wp_json_encode($actual));
     }
-    return array_map(static function ($id) { return get_post_field('post_title', $id, 'raw'); }, $ids);
 }
 $before = array('CTE target', 'CTE survivor');
 $ids = array();
@@ -57,7 +59,8 @@ fixture_require(($gate['code'] ?? '') === 'approval_required' && preg_match('/^[
 fixture_require(UWNext_Admin::approve($operation, $admin->ID), 'Approval failed');
 $args['approval_id'] = $operation;
 $queued = fixture_call('cli_run', $args, $token);
-fixture_require(($queued['status'] ?? '') === 'queued' && fixture_titles($ids) === $before, 'Operation did not queue cleanly');
+fixture_require(($queued['status'] ?? '') === 'queued', 'Operation did not queue cleanly');
+fixture_check_titles($ids, $before, 'queued');
 $due = wp_next_scheduled('uwnext_job', array($operation));
 fixture_require($due !== false && $due <= time() + 10, 'Expected a scheduled worker');
 sleep(max(0, $due - time()));
@@ -67,7 +70,11 @@ $receipt = fixture_call('operation_receipt', $poll, $token);
 $statuses = array_count_values(array_column($receipt, 'status'));
 fixture_require(($statuses['queued'] ?? 0) === 1 && ($statuses['completed'] ?? 0) === 1, 'Expected one queued and one completed event');
 $after = array('CTE target!', 'CTE survivor');
-fixture_require(fixture_titles($ids) === $after && !UWNext_Store::get('job', $operation), 'Unexpected rows or surviving job');
+fixture_check_titles($ids, $after, 'completed');
+// The cron child invalidates its own options cache. Inspect the durable claim directly.
+$job_count = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name=%s", UWNext_Store::key('job', $operation)));
+fixture_require((string)$job_count === '0', 'Expected zero durable job rows, saw ' . wp_json_encode($job_count));
 fixture_cron($core);
-fixture_require(fixture_titles($ids) === $after && fixture_call('operation_receipt', $poll, $token) === $receipt, 'Repeated cron changed rows or receipt');
+fixture_check_titles($ids, $after, 'repeat cron');
+fixture_require(fixture_call('operation_receipt', $poll, $token) === $receipt, 'Repeated cron changed rows or receipt');
 echo "PASS detached CTE UPDATE, survivor, scoped receipt and repeat cron\n";
