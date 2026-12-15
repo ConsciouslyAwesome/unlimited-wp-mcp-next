@@ -2,6 +2,12 @@
 
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
+## Dec 15, 1:11 p.m. ET — ordinary ChatGPT live WordPress and CLI guidance passed
+
+The owner independently ran the existing **Unlimited WP MCP Next — Staging** connector in ordinary ChatGPT. Fresh `site_info` confirmed the exact canonical URL `https://booking.fractalillumination.com`, WordPress 7.2, PHP 8.3.37 and Unlimited WP MCP Next 2.0.1. The same client successfully retrieved the built-in CLI guidance with `load_skill` from the independent gateway without reconnecting or changing the site. This closes live read/targeting across that client and existing grant, and read-only CLI guidance retrieval; it does not prove reconnect behavior, cross-account isolation, mutation workflows or hosted execution. Do not rerun these checks absent a relevant change.
+
+Next M2 check: ordinary ChatGPT staging `check_approval_status` with a synthetic unused 48-character hexadecimal `op_id`. Expect `Unknown operation` and no approval URL or receipt data; this is read-only and distinct from the earlier malformed-ID Dot test. It does not prove positive receipt retrieval or cross-account behavior. Preserve the existing live hosting and staging state; no new change or cutover authorized.
+
 ## Dec 15, 1:04 p.m. ET — ordinary ChatGPT staging discovery passed
 
 The owner independently ran the staging connector's read-only `list_sites` from ordinary ChatGPT and reported exactly one registry entry: **Divi Staging**, `https://booking.fractalillumination.com`, with stored status `connected` and verification `stored_unverified` / `fresh_verification_required`. No changes were made. This closes ordinary-client connector discovery and staging-only registry visibility for the tested account. It does not prove a fresh WordPress authorization or account isolation beyond the observed registry result.
