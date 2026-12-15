@@ -2,6 +2,12 @@
 
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
+## Dec 14 evening — local MySQL recovery checkpoint
+
+For WPVibe 1.20.5 detached single-site CTE UPDATE, [MariaDB documents the exact syntax starting at 12.3](https://mariadb.com/docs/server/reference/sql-statements/data-manipulation/changing-deleting-data/update), so the cached 11.8.9 is not an eligible positive-control engine. [MySQL 8.4 documents the syntax](https://dev.mysql.com/doc/refman/8.4/en/update.html). Oracle MySQL Community Server 8.4.13, PHP 8.4.28 `mysqli`, and Bookworm `libaio.so.1` were unpacked only into the disposable workspace from artifacts whose hashes matched signed metadata. The private PHP process verified `mysqli`; MySQL initialized a mode-0700 synthetic data directory with TCP and X Plugin disabled. There was no system PHP, staging or production change.
+
+The next isolated startup exited before any connection with `MY-010269: Can't start server: UNIX Socket : Operation not permitted`. The execution environment reports no Unix-socket allowance. No worker remains, no WordPress connection occurred and no candidate SQL ran. The existing SQLite evidence is unchanged. Do not retry startup in the same unmodified sandbox or substitute the older MariaDB engine. A supported isolated environment that permits its own private database socket is required to finish the one-draft approval/cron/receipt/readback/replay check. This is a local test-environment restriction, not a demonstrated runtime defect or authorization for a hosting change.
+
 ## Dec 14 — isolated background post-cleanup verification
 
 The exclusive disposable WordPress 7.2 fixture restored its SQLite backup into a separate database before the test. A fresh cron process then ran only the approved cleanup job. Independent readback verified that its exact synthetic trashed page was deleted, the unrelated survivor row was unchanged, no target dependencies remained, and repeat processing did not dispatch a second deletion. No HTTP or mail was attempted. The reserved receipt stayed `uncertain`, not completed; only the isolated bare-page experiment passed. This does not establish a completed receipt contract or safe writer isolation on shared hosting. Cleanup stays disabled; no staging or production changes.
