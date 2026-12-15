@@ -2,6 +2,12 @@
 
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
+## Dec 15, 2:49 p.m. ET — ordinary ChatGPT explicit preview submitted; unverified
+
+The owner reported the exact staging command with `confirm_write: false` and the two synthetic plugin slugs was submitted with `--dry-run`, but its tool response was truncated. The original conversation's visible turn and saved-chat context preserve the submission and no-retry report, not the raw result. A read-only check of the existing staging gateway's recent worker logs returned no events. No recoverable original response was found in those sources. Mark **unverified, not failed**: explicit preview metadata, `mutation_performed`, exact skipped targets and absence of updates cannot be independently attested for this call. Do not resubmit the command. Prior Dot preview evidence remains separate.
+
+Next independent ordinary-client check: read-only saved-skill catalog discovery. In the existing ordinary staging connector call `load_skill` with only the exact staging `site_url` (omit `name`, `query`, and `resource`). Report whether `skills` is an array, whether it contains built-in CLI guidance, and the count of user-saved entries without names, descriptions, or bodies. No save/delete, approval, reconnection, or other tool call. An empty saved section does not establish saved-skill persistence or cross-account isolation. No hosted or staging change.
+
 ## Dec 15, 1:26 p.m. ET — ordinary ChatGPT guarded SQL read passed
 
 The owner independently ran ordinary ChatGPT staging `run_wp_cli` with `confirm_write: false` and the exact `wp db query "SELECT 1 AS uwnext_acceptance"` against `https://booking.fractalillumination.com`. The one row returned `uwnext_acceptance: "1"`, tier `read`, exit code `0`, empty stderr. No approval, reconnection, table read, or mutation. This passes the public-client-to-native guarded read path for a constant query; it does not prove approval handling for writes or hosted background execution. Do not repeat without a relevant change.
