@@ -41,6 +41,8 @@ At every scheduled project check and upon completion of every development assign
 
 Do not carry forward a previous blocked status without determining whether independent actionable work remains.
 
+When an execution environment fails, immediately investigate authorized alternative environments and methods before declaring the milestone blocked. Continue other independent in-scope work without waiting for the hourly fallback. Document the alternatives checked and their outcome; do not bypass access controls or change hosting authority.
+
 If authorized work is available and usage guardrails permit execution, immediately initiate or continue a development assignment.
 
 If usage protection requires a pause, schedule continuation after the relevant allowance reset.
