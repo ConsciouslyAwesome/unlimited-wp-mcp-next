@@ -232,3 +232,7 @@ Dec 13, 17:23–17:26 ET, WPVibe 1.20.5 single-site background database operatio
 The subsequent CTE correction covers confirmed terminal UPDATE and DELETE in single-site public run_wp_cli. Pinned 1.20.5's CLI and detached-operation selector provide the historical evidence. The native exact SQL preview, fresh WordPress approval, real cron processing, independent draft readback, and completed receipt were verified with the SQLite AST driver. The previous gateway-only candidate cannot provide this native preview. Earlier pending approvals are held for reconciliation. See the active PROJECT_STATE.md checkpoint for acceptance limits.
 
 Private dependency-drift evidence (01a276e8): a post-meta change after exact approval, with the target post row unchanged, produced state_changed before dispatch and no replay on redelivery. This covers the isolated spy fixture only. The shipped suite lacks its typed footprint producer and post-claim comparison; hosted writer isolation remains open.
+
+## Dec 15 — WordPress-native detached CTE UPDATE, MySQL
+
+[Exact synthetic CI run](https://github.com/ConsciouslyAwesome/unlimited-wp-mcp-next/actions/runs/49591916785) passed on stock WordPress 7.2 and MySQL 8.4.13, test-only commit `d6a98c5`. Verified native MCP exact one-use approval, fresh cron, one changed draft, preserved control, one scoped completion, consumed job, and unchanged readback on the second cron. Network-disabled disposable fixture; no hosted or ordinary ChatGPT acceptance and no runtime change. MySQL CTE DELETE remains a separate unverified case.
