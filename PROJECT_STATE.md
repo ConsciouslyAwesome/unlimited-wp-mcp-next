@@ -2,6 +2,12 @@
 
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
+## Dec 15, 1:16 p.m. ET — ordinary ChatGPT unknown approval ID rejected
+
+The owner independently ran `check_approval_status` from ordinary ChatGPT through **Unlimited WP MCP Next — Staging** with the specified unused, syntactically valid 48-character hex ID. The actual response was `McpServerError: Unknown operation.` (JSON-RPC `-32602`), with no receipt data or approval URL. No changes were made. This verifies the ordinary-client negative status check, not a real positive receipt, replay protection, or scope across different accounts. Do not repeat absent a relevant change.
+
+The Dec 13 staging synthetic approval/decline and completed receipt are already verified on the Dot path. Their exact operation IDs are absent from the project record and inspected discussion; do not fabricate one, enumerate receipts, or rerun a mutation just to obtain one. Continue parallel ordinary-client acceptance with the existing read-only `show_fleet_dashboard` inventory call (no job ID; never call `start_fleet_job` in this check). Expect inventory scoped to the exact Divi Staging URL, no updates applied and no job started. Positive ordinary-client receipt verification remains distinct and should reuse an exact known synthetic receipt if available. Hosted recovery, unattended execution, and broader fleet acceptance remain unverified.
+
 ## Dec 15, 1:11 p.m. ET — ordinary ChatGPT live WordPress and CLI guidance passed
 
 The owner independently ran the existing **Unlimited WP MCP Next — Staging** connector in ordinary ChatGPT. Fresh `site_info` confirmed the exact canonical URL `https://booking.fractalillumination.com`, WordPress 7.2, PHP 8.3.37 and Unlimited WP MCP Next 2.0.1. The same client successfully retrieved the built-in CLI guidance with `load_skill` from the independent gateway without reconnecting or changing the site. This closes live read/targeting across that client and existing grant, and read-only CLI guidance retrieval; it does not prove reconnect behavior, cross-account isolation, mutation workflows or hosted execution. Do not rerun these checks absent a relevant change.
