@@ -96,6 +96,10 @@ Keep the current runtime and disabled cleanup unchanged. One scoped, pollable te
 
 The missing prerequisite is a supported writer boundary covering the selected rows and their reviewed dependencies through mutation and verification, including callbacks that can release the transaction. Once independently established, the private worker can compare exact typed IDs and independently observed postconditions before writing the existing scoped terminal status. Failed evidence or persistence must hold the chunk without replay. No public per-item schema or storage migration is required for this decision. Existing tests already cover unavailable or inconsistent evidence and no replay at the gateway. Targeted command: node --test --test-name-pattern='uncertain|receipt|replay' tests/fleet.test.mjs from gateway; 4 passed, 0 failed. These are gateway update-runner tests, not cleanup acceptance. No new fixture or runtime change.
 
+### Dependency-only negative control (01a276e8)
+
+The isolated dependency_only.py driver added one synthetic post-meta entry after exact approval and enqueue. Independent comparison found the entire target post row unchanged. Fresh WordPress cron returned state_changed before receipt reservation or spy dispatch. A second delivery did nothing; the target remained trashed and the control remained a draft. This records the prior run; no rerun or runtime promotion. The checked-in integration suite can exercise exact approval and queue claims, but the typed footprint assembled in reviewed_spy_footprint and the worker comparison are private fixture code. A permanent equivalent test awaits a reviewed repository implementation. M1 awaits same-binding restore evidence; M2 awaits ordinary ChatGPT acceptance; M3 still lacks trusted delivery and ordinary-writer exclusion; M4 awaits M2/M3 and M5 owner authority. The next distinct local decision is whether an existing supported writer boundary covers the whole reviewed dependency set through mutation and readback. Reopen that investigation only on new evidence; no hosting inquiry.
+
 ## Historical baseline snapshot — Dec 11 ET
 
 ## Controlling objective
