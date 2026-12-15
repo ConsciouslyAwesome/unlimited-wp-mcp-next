@@ -40,10 +40,13 @@ function fixture_check_titles($ids, $expected, $phase) {
     global $wpdb;
     foreach ($ids as $index => $id) {
         $actual = $wpdb->get_var($wpdb->prepare("SELECT post_title FROM {$wpdb->posts} WHERE ID=%d", $id));
+        fixture_require($wpdb->last_error === '', "$phase title readback failed");
         $role = $index === 0 ? 'target' : 'survivor';
         fixture_require($actual === $expected[$index], "$phase $role title: " . wp_json_encode($actual));
     }
 }
+$case = $argv[1] ?? 'UPDATE';
+fixture_require(in_array($case, array('UPDATE', 'DELETE'), true), 'Unknown fixture case');
 $before = array('CTE target', 'CTE survivor');
 $ids = array();
 foreach ($before as $title) {
@@ -52,6 +55,9 @@ foreach ($before as $title) {
     $ids[] = $id;
 }
 $sql = "WITH chosen AS (SELECT {$ids[0]} AS id) UPDATE {prefix}posts SET post_title=CONCAT(post_title,'!') WHERE ID IN (SELECT id FROM chosen)";
+if ($case === 'DELETE') {
+    $sql = "WITH chosen AS (SELECT {$ids[0]} AS id) DELETE FROM {prefix}posts WHERE ID IN (SELECT id FROM chosen)";
+}
 $args = array('command'=>'db query "' . $sql . '"', 'confirm_write'=>true, 'detach'=>true);
 $gate = fixture_call('cli_run', $args, $token);
 $operation = $gate['data']['approval_id'] ?? '';
@@ -69,7 +75,7 @@ $poll = array('operation_id'=>$operation);
 $receipt = fixture_call('operation_receipt', $poll, $token);
 $statuses = array_count_values(array_column($receipt, 'status'));
 fixture_require(($statuses['queued'] ?? 0) === 1 && ($statuses['completed'] ?? 0) === 1, 'Expected one queued and one completed event');
-$after = array('CTE target!', 'CTE survivor');
+$after = array($case === 'DELETE' ? null : 'CTE target!', 'CTE survivor');
 fixture_check_titles($ids, $after, 'completed');
 // The cron child invalidates its own options cache. Inspect the durable claim directly.
 $job_count = $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name=%s", UWNext_Store::key('job', $operation)));
@@ -77,4 +83,10 @@ fixture_require((string)$job_count === '0', 'Expected zero durable job rows, saw
 fixture_cron($core);
 fixture_check_titles($ids, $after, 'repeat cron');
 fixture_require(fixture_call('operation_receipt', $poll, $token) === $receipt, 'Repeated cron changed rows or receipt');
-echo "PASS detached CTE UPDATE, survivor, scoped receipt and repeat cron\n";
+echo "PASS detached CTE $case, survivor, scoped receipt and repeat cron\n";
+
+if ($case === 'UPDATE') {
+    // Start with a fresh WordPress options cache, independent drafts and a new grant.
+    $child = proc_open(array(PHP_BINARY, __FILE__, 'DELETE'), array(), $pipes);
+    fixture_require(is_resource($child) && proc_close($child) === 0, 'Detached DELETE fixture failed');
+}
