@@ -1,5 +1,7 @@
 # MCP interface compatibility: local 2.0.1
 
+**Dec 15 client acceptance:** Ordinary ChatGPT staging `list_sites` independently returned only Divi Staging at the expected URL. `stored_unverified` / `fresh_verification_required` is stored state, not live WordPress proof. A separate live DOT `site_info` passed on that exact site. Ordinary-client fresh `site_info`, reconnect behavior and hosted execution are separate acceptance checks. See [PROJECT_STATE.md](PROJECT_STATE.md).
+
 Authoritative baseline: GPL WPVibe **1.20.5**, commit
 `62bc77ccd1c15faf766f527a7935fe32f1b227d3`, especially its README MCP table and
 `includes/class-wpvibe-rest.php`. Its hosted Worker/catalog is absent. The current
