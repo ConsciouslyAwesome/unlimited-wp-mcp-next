@@ -2,6 +2,12 @@
 
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
+## Dec 15, 1:22 p.m. ET — ordinary ChatGPT fleet dashboard inventory passed
+
+The owner independently called `show_fleet_dashboard` with `{}` in ordinary ChatGPT via **Unlimited WP MCP Next — Staging**. The sole inventory URL was `https://booking.fractalillumination.com`, with `updates: []`, `truncated: false` and `jobs: []`; no errors, approvals, job starts or applied updates. This passes read-only inventory for the current one-site registry with no reported offers or jobs. It does not prove nonempty offer handling, multi-site dispatch, browser job status or unattended execution. Do not repeat it absent a relevant change.
+
+Next independent M2 gap: an ordinary-client guarded positive read-only SQL smoke test against the same connection. Use `run_wp_cli` on the exact staging URL with `wp db query "SELECT 1 AS uwnext_acceptance"` and `confirm_write: false`. Expect one literal `1`, exit zero, no approval and no writes or tables queried. Inspect the actual tool result; stop on any prompt, error or target mismatch. Positive receipt/reconnect, matching deployment, hosted execution and recovery remain separate. No staging, package, hosting or production change.
+
 ## Dec 15, 1:16 p.m. ET — ordinary ChatGPT unknown approval ID rejected
 
 The owner independently ran `check_approval_status` from ordinary ChatGPT through **Unlimited WP MCP Next — Staging** with the specified unused, syntactically valid 48-character hex ID. The actual response was `McpServerError: Unknown operation.` (JSON-RPC `-32602`), with no receipt data or approval URL. No changes were made. This verifies the ordinary-client negative status check, not a real positive receipt, replay protection, or scope across different accounts. Do not repeat absent a relevant change.
