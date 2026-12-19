@@ -2,6 +2,12 @@
 
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
+## Dec 19 — M2 completed operation polling verified offline
+
+On Node 24.24.0, `node --test gateway/tests/fleet.test.mjs` passed all 10 tests. Two `check_approval_status` calls for one completed synthetic operation returned the same site, tool, operation ID, original event timestamps, `status: executed` and `execution_status: completed`. The simulated WordPress endpoint received exactly two `operation_receipt` reads and zero command dispatches.
+
+The saved project artifacts did not yield the Dec 13 staging receipt ID or completion timestamp. Positive receipt retrieval in ordinary ChatGPT remains unverified and requires an authentic completed operation on the same account, site and grant. The next independent check is the read-only saved-skill catalog described below.
+
 ## Dec 15, 2:49 p.m. ET — ordinary ChatGPT explicit preview submitted; unverified
 
 The owner reported the exact staging command with `confirm_write: false` and the two synthetic plugin slugs was submitted with `--dry-run`, but its tool response was truncated. The original conversation's visible turn and saved-chat context preserve the submission and no-retry report, not the raw result. A read-only check of the existing staging gateway's recent worker logs returned no events. No recoverable original response was found in those sources. Mark **unverified, not failed**: explicit preview metadata, `mutation_performed`, exact skipped targets and absence of updates cannot be independently attested for this call. Do not resubmit the command. Prior Dot preview evidence remains separate.

@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import gateway from '../src/index.js';
 import {seed,DEFAULT_SITES} from './registry-fixtures.mjs';
 import {saveTokens} from '../src/store.js';
+import {hash} from '../src/security.js';
 
 const user='owner',origin='https://gateway.example.com',originalFetch=globalThis.fetch,[A,B]=DEFAULT_SITES;
 afterEach(()=>{globalThis.fetch=originalFetch;});
@@ -137,6 +138,30 @@ test('uncertain dispatch is never replayed; owner browser can record manual revi
   assert.equal(payload(await status(env,p.plan_id)).steps[0].status,'reviewed');
   assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM fleet_locks').get().n,0);assert.equal(m.a.dispatches.length,1);
 });
+test('polling one completed operation twice preserves its scoped receipt without dispatch',async()=>{
+  const env=await fixture(),id=approval(42);
+  const receipt=[{status:'started',created:1700000001},{status:'completed',created:1700000008}];
+  // Seed only the spent scope. No approval request or worker runs in this test.
+  env.DB.sql.prepare(`INSERT INTO approval_scopes
+    (approval_hash,user_id,site_id,canonical_url,tool_name,arguments_hash,credential_id,created_at,expires_at,used)
+    SELECT ?,user_id,site_id,canonical_url,'cli_run',?,credential_id,1700000000000,1700000600000,1
+    FROM oauth_connections WHERE user_id=? AND site_id=?`).run(await hash(id),await hash('fixture'),user,A.site_id);
+  const calls=[];
+  globalThis.fetch=async(url,init)=>{
+    const request=JSON.parse(init.body);
+    calls.push(request.params);
+    assert.equal(new URL(url).origin,A.canonical_url);
+    assert.equal(init.headers.authorization,'Bearer access-'+A.alias);
+    const rows=receipt.map(event=>({...event,op_id:id,operation:'cli_run'}));
+    return Response.json({jsonrpc:'2.0',id:request.id,result:{content:[{type:'text',text:JSON.stringify(rows)}]}});
+  };
+  const expected={op_id:id,site_url:A.canonical_url,tool:'cli_run',status:'executed',execution_status:'completed',receipt};
+  assert.deepEqual(payload(await status(env,id)),expected);
+  assert.deepEqual(payload(await status(env,id)),expected);
+  const read={name:'operation_receipt',arguments:{operation_id:id}};
+  assert.deepEqual(calls,[read,read]);
+});
+
 test('receipt poll rejects mismatched IDs and expired approval never authorizes dispatch',async()=>{
   const env=await fixture(),m=mock(),p=await create(env,[A.canonical_url]);await confirm(env,p.plan_id);await tick(env);
   const id=m.a.requests[0].id;m.a.badReceipt=true;
