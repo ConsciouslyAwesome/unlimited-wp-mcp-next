@@ -433,6 +433,32 @@ export const UPSTREAM_TOOLS = [
     }
   },
   {
+    "name": "check_local_upload",
+    "description": "Read a local upload session outcome for this exact authenticated connection.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "upload_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{48}$"
+        }
+      },
+      "required": [
+        "upload_id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "org.unlimitedwpmcp/permission": "upload_files; exact current OAuth connection"
+    }
+  },
+  {
     "name": "classic_theme_safety",
     "description": "Classic Theme Safety. Uses the original WordPress handler and capability checks. Read operation. Requires edit_themes; respects DISALLOW_FILE_EDIT and DISALLOW_FILE_MODS.",
     "inputSchema": {
@@ -474,7 +500,7 @@ export const UPSTREAM_TOOLS = [
         "detach": {
           "type": "boolean",
           "default": false,
-          "description": "Queue the exact locally approved command once through WordPress cron; inspect operation_receipt instead of retrying."
+          "description": "Hand off the exact locally approved command once; inspect operation_receipt instead of retrying."
         },
         "approval_id": {
           "type": "string",
@@ -1497,6 +1523,25 @@ export const UPSTREAM_TOOLS = [
     },
     "_meta": {
       "org.unlimitedwpmcp/permission": "edit_theme_options"
+    }
+  },
+  {
+    "name": "request_local_upload",
+    "description": "Request a local WordPress browser upload session. No media mutation occurs until the signed-in user selects and submits the images.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "_meta": {
+      "org.unlimitedwpmcp/permission": "upload_files; exact current OAuth connection"
     }
   },
   {

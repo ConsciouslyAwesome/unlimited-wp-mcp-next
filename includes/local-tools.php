@@ -2,7 +2,7 @@
 defined('ABSPATH') || exit;
 /** Retain upstream route definitions as private in-process handler descriptors. */
 function uwnext_register_internal_route($namespace,$route,$definition,$override=false) {
-    if($route==='/cli/run') { $definition['args']['detach']=array('type'=>'boolean','default'=>false,'description'=>'Queue the exact locally approved command once through WordPress cron; inspect operation_receipt instead of retrying.'); }
+    if($route==='/cli/run') { $definition['args']['detach']=array('type'=>'boolean','default'=>false,'description'=>'Hand off the exact locally approved command once; inspect operation_receipt instead of retrying.'); }
     if($route==='/file/write') { $definition['args']['content']['maxLength']=1048576; }
     if($route==='/file/edit') {
         $definition['args']['old_content']['minLength']=1;
@@ -31,7 +31,7 @@ final class UWNext_Tools {
                 if($route==='/draft-theme') { $name=$method==='DELETE'?'delete_draft_theme':'create_draft_theme'; }
                 if($route==='/images/search') {$name='search_images';}
                 if($route==='/skill/load') {$name='load_skill';}
-                $read=in_array($route,self::READ,true) || in_array($route,array('/abilities','/images/search','/skill/load'),true);
+                $read=in_array($route,self::READ,true) || in_array($route,array('/abilities','/images/search','/skill/load','/amelia/get-appointment','/amelia/preview-appointment'),true);
                 $props=array(); $required=array();
                 foreach($def['args']??array() as $key=>$arg) {
                     if($key==='approved_state') { continue; }
@@ -49,15 +49,26 @@ final class UWNext_Tools {
                 $caps=array('can_manage_themes'=>'edit_theme_options','can_manage_options'=>'manage_options','can_edit_posts'=>'edit_posts','can_read_themes'=>'edit_themes (edit_theme_options on a locked single site)','can_read_files'=>'edit_themes for theme files; manage_options for wp-content; network administrator on multisite','can_edit_themes'=>'edit_themes; respects DISALLOW_FILE_EDIT and DISALLOW_FILE_MODS','can_publish_theme'=>'edit_themes and switch_themes','can_edit_content'=>'edit_post for the target post; manage_options for options','can_run_cli'=>'manage_options plus the command-specific capability','can_edit_code_snippets_approved'=>'wpcode_edit_snippets');
                 $cap=$caps[$callback]??(str_contains($route,'/ability') || $route==='/abilities'?'manage_options plus the ability permission callback':($route==='/upload-media'?'upload_files':'edit_post for target content plus the builder-specific permission callback'));
                 if(in_array($route,array('/images/search','/skill/load','/rest-api/read','/rest-api/write'),true)) {$cap='manage_options plus the native endpoint permission callback where applicable';}
+                if(str_starts_with($route,'/amelia/')) {
+                    $cap='manage_options plus Amelia-native appointment permissions';
+                    $desc=$label.'. Amelia 9.10 / 9.11 compatibility adapter. Appointment IDs and customer booking IDs are distinct. Retrieve expected_state before preview or mutation. Preview is non-mutating. Appointment time, internal notes, employee and location changes use the verified single-booking profile; silent employee notifications are not supported. '.($read?'Read operation.':'Exact-operation browser approval required.');
+                }
                 $desc.=' Requires '.$cap.'.';
                 $tools[$name]=array('name'=>$name,'description'=>$desc,'inputSchema'=>array('type'=>'object','properties'=>(object)$props,'required'=>$required,'additionalProperties'=>false),'annotations'=>array('readOnlyHint'=>$read,'destructiveHint'=>!$read,'idempotentHint'=>$read,'openWorldHint'=>true),'_meta'=>array('org.unlimitedwpmcp/permission'=>$cap),'route'=>$route,'method'=>$method,'def'=>$def,'read'=>$read);
             }
         }
         $tools['operation_receipt']=array('name'=>'operation_receipt','description'=>'Read the local status of an operation belonging to this authenticated connection. A started operation with no completion is uncertain and must not be blindly retried.','inputSchema'=>array('type'=>'object','properties'=>(object)array('operation_id'=>array('type'=>'string','pattern'=>'^[a-f0-9]{48}$')),'required'=>array('operation_id'),'additionalProperties'=>false),'annotations'=>array('readOnlyHint'=>true,'destructiveHint'=>false,'idempotentHint'=>true,'openWorldHint'=>false),'_meta'=>array('org.unlimitedwpmcp/permission'=>'read; same user and connection only'),'read'=>true);
+        foreach(array('request_local_upload'=>array('Request a local WordPress browser upload session. No media mutation occurs until the signed-in user selects and submits the images.',false,array(),array()),'check_local_upload'=>array('Read a local upload session outcome for this exact authenticated connection.',true,array('upload_id'=>array('type'=>'string','pattern'=>'^[a-f0-9]{48}$')),array('upload_id'))) as $name=>$spec) {
+            $tools[$name]=array('name'=>$name,'description'=>$spec[0],'inputSchema'=>array('type'=>'object','properties'=>(object)$spec[2],'required'=>$spec[3],'additionalProperties'=>false),'annotations'=>array('readOnlyHint'=>$spec[1],'destructiveHint'=>!$spec[1],'idempotentHint'=>$spec[1],'openWorldHint'=>false),'_meta'=>array('org.unlimitedwpmcp/permission'=>'upload_files; exact current OAuth connection'),'read'=>$spec[1]);
+        }
         ksort($tools,SORT_STRING); return $tools;
     }
     public static function listing() {
         return array_values(array_map(function($t){ unset($t['route'],$t['method'],$t['def'],$t['read']);return $t; },self::definitions()));
+    }
+    private static function is_fleet_observation($command) {
+        return in_array($command,array('plugin update --all --dry-run','theme update --all --dry-run','core version','core check-update'),true)
+            || (bool) preg_match('/^(?:plugin|theme) status [a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/D',$command);
     }
     private static function redact_error($value) {
         if(is_array($value)) { return array_map(array(__CLASS__,'redact_error'),$value); }
@@ -115,6 +126,14 @@ final class UWNext_Tools {
     public static function call($name,$args) {
         $all=self::definitions(); if(!isset($all[$name])) { return self::deny('unknown_tool','Unknown tool.',400); }
         $tool=$all[$name]; $valid=self::validate($tool,$args); if(is_wp_error($valid)) { return $valid; }
+        if($name==='request_local_upload') { return UWNext_Local_Upload::request(); }
+        if($name==='check_local_upload') { return UWNext_Local_Upload::status($args['upload_id']); }
+        $amelia_ability=(class_exists('UWNext_Amelia')?UWNext_Amelia::ability_operation($name,$args):null);
+        if($amelia_ability!==null) {
+            $tool['read']=in_array($amelia_ability,array('get-appointment','preview-appointment'),true) || ($args['input']['dry_run']??true);
+        }
+        // Optional Amelia dry runs are read-only even though the operation can mutate.
+        if(in_array($name,array('amelia_reschedule_appointment','amelia_update_appointment'),true) && ($args['dry_run']??true)) { $tool['read']=true; }
         if(isset($tool['route']) && str_starts_with($tool['route'],'/file/')) {
             foreach(array('path','directory') as $key) {
                 if(isset($args[$key]) && (preg_match('/[\x00-\x1f\x7f\\\\:]/',$args[$key]) || str_starts_with($args[$key],'/') || preg_match('#(?:^|/)\.\.?(/|$)#',$args[$key]))) { return self::deny('path_traversal','Use a clean relative path inside the file sandbox.'); }
@@ -143,6 +162,11 @@ final class UWNext_Tools {
             $cli=new UWNext_CLI();
             $policy=$cli->uwnext_preview($req['command']);
             if(is_wp_error($policy)) { return $policy; }
+            // Fleet inventory and version readback use only these native observations.
+            // Keep authentication, capability checks, and the entire write-approval path.
+            $observation=!$approval && empty($req['detach']) && empty($req['confirm_write'])
+                && self::is_fleet_observation($req['command']);
+            if($observation) { return $cli->run($req['command'],false); }
             if(!$approval && empty($req['detach']) && $cli->uwnext_is_read_query($policy)) {
                 // Use the unapproved native path: it retains transaction and SQL restrictions.
                 $result=$cli->run($req['command'],(bool)$req['confirm_write']);
@@ -214,22 +238,40 @@ final class UWNext_Tools {
                 return new WP_Error('sql_outcome_uncertain',$out->get_error_message(),array('status'=>503,'operation_id'=>$op,'retryable'=>false));
             }
             $failed=is_wp_error($out) || ($out instanceof WP_REST_Response && ($out->get_status()>=400 || (!empty($out->get_data()['exit_code']))));
+            $uncertain=is_wp_error($out) && in_array($out->get_error_code(),array('amelia_operation_uncertain','amelia_verification_uncertain'),true);
             // Do not let arbitrary extension/REST output relabel a real write receipt.
             $previewed=$name==='cli_run' && $out instanceof WP_REST_Response && !empty($out->get_data()['preview']);
-            UWNext_Store::log($name,$failed?'failed':($previewed?'previewed':'completed'),$op);
+            $previewed=$previewed || ($tool['read'] && (($amelia_ability!==null && $amelia_ability!=='get-appointment') || (str_starts_with($name,'amelia_') && $name!=='amelia_get_appointment')));
+            UWNext_Store::log($name,$uncertain?'uncertain':($failed?'failed':($previewed?'previewed':'completed')),$op);
+            if((str_starts_with($name,'amelia_') || $amelia_ability!==null) && !$tool['read']) {
+                if(is_wp_error($out)) { $out=new WP_Error($out->get_error_code(),$out->get_error_message(),array_merge((array)$out->get_error_data(),array('operation_id'=>$op))); }
+                elseif(is_array($out)) { $out['operation_id']=$op; }
+            }
             return $out;
         } catch(Throwable $error) {
+            if(str_starts_with($name,'amelia_') || $amelia_ability!==null) {
+                UWNext_Store::log($name,'uncertain',$op);
+                return new WP_Error('amelia_operation_uncertain','Execution was interrupted. Inspect this receipt and the current appointment before any new write.',array('status'=>503,'operation_id'=>$op));
+            }
             UWNext_Store::log($name,'host_failure',$op);
             return new WP_Error('host_failure','Execution outcome may be uncertain. Inspect the operation receipt and target state before making any further change.',array('status'=>503,'operation_id'=>$op,'retryable'=>false));
         } finally { UWNext_Approval_Bypass::$request_bypassed=false;self::$executing=false; if($lock && get_option('uwnext_write_lock')===$op) { delete_option('uwnext_write_lock'); } }
     }
     public static function request_approval($name,$args,$request) {
         $preview=null;
+        $amelia_ability=(class_exists('UWNext_Amelia')?UWNext_Amelia::ability_operation($name,$args):null);
+        if($amelia_ability!==null) {
+            $native_request=new WP_REST_Request('POST');$native_request->set_body_params($args['input']);
+            $preview=UWNext_Amelia::preview($native_request);if(is_wp_error($preview)){return $preview;}
+        }
+        if(str_starts_with($name,'amelia_')) {
+            $preview=UWNext_Amelia::preview($request);if(is_wp_error($preview)){return $preview;}
+        }
         if(in_array($name,array('draft_theme_publish','delete_draft_theme'),true)) {
             $preview=self::theme_snapshot();if(is_wp_error($preview)){return $preview;}
         }
         if($name==='cli_run') {
-            $preview=(new UWNext_CLI())->uwnext_preview($request['command']);
+            $preview=(new UWNext_CLI())->uwnext_preview($request['command'], !empty($request['detach']) && !empty($request['confirm_write']));
             if(is_wp_error($preview)) { return $preview; }
         }
         $id=UWNext_Store::id();
