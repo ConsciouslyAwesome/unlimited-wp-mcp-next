@@ -2,17 +2,21 @@
 
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
+## Dec 20, 1:25 p.m. ET — M2 ordinary ChatGPT skill catalog passed
+
+The owner used the existing Divi Staging connection in **Unlimited WP MCP Next — Staging** to call `load_skill` in ordinary ChatGPT. The read-only catalog returned a valid `skills` array with four built-ins, including CLI guidance, and zero user-saved entries. There were no errors, reconnections or changes. Saved-skill persistence and isolation in ordinary ChatGPT remain unverified.
+
 ## Dec 19 — M2 completed operation polling verified offline
 
 On Node 24.24.0, `node --test gateway/tests/fleet.test.mjs` passed all 10 tests. Two `check_approval_status` calls for one completed synthetic operation returned the same site, tool, operation ID, original event timestamps, `status: executed` and `execution_status: completed`. The simulated WordPress endpoint received exactly two `operation_receipt` reads and zero command dispatches.
 
-The saved project artifacts did not yield the Dec 13 staging receipt ID or completion timestamp. Positive receipt retrieval in ordinary ChatGPT remains unverified and requires an authentic completed operation on the same account, site and grant. The next independent check is the read-only saved-skill catalog described below.
+The saved project artifacts did not yield the Dec 13 staging receipt ID or completion timestamp. Positive receipt retrieval in ordinary ChatGPT remains unverified and requires an authentic completed operation on the same account, site and grant.
 
 ## Dec 15, 2:49 p.m. ET — ordinary ChatGPT explicit preview submitted; unverified
 
 The owner reported the exact staging command with `confirm_write: false` and the two synthetic plugin slugs was submitted with `--dry-run`, but its tool response was truncated. The original conversation's visible turn and saved-chat context preserve the submission and no-retry report, not the raw result. A read-only check of the existing staging gateway's recent worker logs returned no events. No recoverable original response was found in those sources. Mark **unverified, not failed**: explicit preview metadata, `mutation_performed`, exact skipped targets and absence of updates cannot be independently attested for this call. Do not resubmit the command. Prior Dot preview evidence remains separate.
 
-Next independent ordinary-client check: read-only saved-skill catalog discovery. In the existing ordinary staging connector call `load_skill` with only the exact staging `site_url` (omit `name`, `query`, and `resource`). Report whether `skills` is an array, whether it contains built-in CLI guidance, and the count of user-saved entries without names, descriptions, or bodies. No save/delete, approval, reconnection, or other tool call. An empty saved section does not establish saved-skill persistence or cross-account isolation. No hosted or staging change.
+The owner completed the read-only skill catalog check on Dec 20. See the M2 result above.
 
 ## Dec 15, 1:26 p.m. ET — ordinary ChatGPT guarded SQL read passed
 
