@@ -1,5 +1,7 @@
 # MCP interface compatibility: local 2.0.1
 
+**Dec 20 — Isolated Cloudflare feasibility.** Four offline checks passed with the unchanged `559ea28` gateway modules behind a Sites identity wrapper, including synthetic approval and receipt recovery. Native D1 Time Travel restored a synthetic row on the same disposable database. These results do not establish live identity forwarding, ordinary Plus isolation, hosted approval/receipt or cron execution, multi-site load, or recovery of the existing Sites deployment. The disposable Worker contains only stock code and the private Sites entry point is unpublished.
+
 **Dec 20 — Fleet planning.** Offline four-site core planning used 33 database calls with current tokens and 45 with all tokens refreshed. Only the planner uses the combined lookup. The [fleet regression](gateway/tests/fleet.test.mjs) verifies that disabling a site during refresh stops the offer read. Multi-kind and larger plans can still exceed capacity. Dispatch and hosted scheduling remain separate gaps.
 
 **Dec 20, 1:25 p.m. ET — Ordinary ChatGPT skill catalog passed.** The owner ran a read-only `load_skill` catalog request through **Unlimited WP MCP Next — Staging** on the existing Divi Staging connection. The valid `skills` array contained four built-ins including CLI guidance and zero user-saved entries. No errors, reconnections or changes occurred. Ordinary ChatGPT persistence and isolation for saved skills remain unverified.

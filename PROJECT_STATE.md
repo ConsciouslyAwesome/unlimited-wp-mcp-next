@@ -1,5 +1,9 @@
 # Unlimited WP MCP Next — Project State
 
+**Dec 20 — Cloudflare Free feasibility (isolated; not release acceptance).** Native D1 Time Travel restored an intentionally changed synthetic row to its original value on the same disposable database. After additive schema initialization, independent readback verified 14 gateway tables, six indexes, and the restored row. The separate stock Worker is bound to that database; the gateway code and cron are not deployed. The private Sites entry point was saved but not published. Four offline wrapper checks and a Wrangler dry-run passed against the candidate runtime at `559ea28`.
+
+The free test did not prove live ChatGPT Plus authentication/account isolation, hosted approvals or receipt recovery, native scheduling, full fleet capacity, portable backup, or recovery of any existing Sites database. Next: deploy to the named disposable Worker only via an authorized, narrowly scoped mechanism, then verify the private path and use fresh synthetic fixtures. Existing gateways, WordPress installations, data and connections are unchanged. No paid plan, migration, merge or release was authorized.
+
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
 ## Dec 20 — M3 fleet planning verified offline
