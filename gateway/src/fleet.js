@@ -1,5 +1,5 @@
 import { Denied, canonicalURL, hash, open, seal } from './security.js';
-import { all, first, run, stmt, resolve, connection, credentialScope } from './store.js';
+import { all, first, run, stmt, resolve, connection, recheckConnection, credentialScope } from './store.js';
 import { approvalStatus, approvalLink, receiptPayload } from './approval-status.js';
 
 const idPattern=/^fj_[a-f0-9-]{36}$/;
@@ -22,11 +22,10 @@ export const fleetCatalog=()=>[
   schema('show_approval_panel','Return the verified WordPress browser approval link and status; no inline panel or automatic approval required.',{op_id:{type:'string'}},['op_id'],true),
 ];
 
-async function getTarget(env,user,url) {
+async function getTarget(env,user,url,planning=false) {
   const site=await first(env,'SELECT * FROM sites WHERE user_id=? AND canonical_url=?',user,canonicalURL(url));
   if(!site)throw new Denied('Use an explicitly registered site URL.');
-  await resolve(env,user,site.site_id);
-  const c=await connection(env,user,site);
+  const c=await recheckConnection(env,user,site,planning);
   return {site_id:site.site_id,site_url:site.canonical_url,credential_id:c.credential_id};
 }
 async function verifyTarget(env,user,target) {
@@ -83,7 +82,7 @@ function selectSteps(input) {
 async function plan(env,user,input,invoke) {
   const {urls,steps}=selectSteps(input),targets=[],updates=[];
   for(const url of urls) {
-    const target=await getTarget(env,user,url); targets.push(target);
+    const target=await getTarget(env,user,url,true); targets.push(target);
     for(const step of steps.filter(s=>s.sites.includes(url))) {
       const offers=await available(invoke,user,target,step.kind);
       if(Array.isArray(step.targets)&&step.targets.some(slug=>!offers.some(x=>x.slug===slug)))throw new Denied('A requested update is no longer offered; refresh the plan.');

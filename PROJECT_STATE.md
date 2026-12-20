@@ -2,6 +2,10 @@
 
 Follow ACTION_PLAN.md, SUPERVISOR.md and global AGENTS.md. The handoff below supersedes earlier status and next-step entries; the dated history remains evidence, not new authorization.
 
+## Dec 20 — M3 fleet planning verified offline
+
+The gateway combines site and grant reads within each planning check. It checks again after token access and before forwarding. The synthetic four-site core plan used 33 database calls versus 53 on `576dfd2`, or 45 versus 65 with all four tokens refreshed. All 30 offline comparisons matched on targets, errors and mock calls. `node --test gateway/tests/*.test.mjs` passed 151 tests, including refusal before transport when refresh coincided with site disablement. A four-site plan covering core, plugins and themes still required 57 calls. Dispatch capacity, larger fleets, hosted scheduling and recovery remain unresolved.
+
 ## Dec 20, 1:25 p.m. ET — M2 ordinary ChatGPT skill catalog passed
 
 The owner used the existing Divi Staging connection in **Unlimited WP MCP Next — Staging** to call `load_skill` in ordinary ChatGPT. The read-only catalog returned a valid `skills` array with four built-ins, including CLI guidance, and zero user-saved entries. There were no errors, reconnections or changes. Saved-skill persistence and isolation in ordinary ChatGPT remain unverified.

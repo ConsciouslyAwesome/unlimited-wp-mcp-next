@@ -4,7 +4,7 @@ import { compatibilityCatalog, translate } from './compatibility.js';
 import { searchImages } from './resource-compatibility.js';
 import { preflight, verifySiteRead, observe, currentObservation } from './connection-readiness.js';
 import { alias, canonicalURL, Denied, endpoints, fetchJSON, hash, open, random, seal, stable } from './security.js';
-import { all, bindApproval, connection, consumeApproval, credentialScope, first, resolve, run, saveTokens, stmt } from './store.js';
+import { all, bindApproval, connection, consumeApproval, credentialScope, first, recheckConnection, resolve, resolvePlanRead, run, saveTokens, stmt } from './store.js';
 import { historicalCatalog, saveSkill, loadOwnedSkill, auditPage, requestUpload, checkUpload } from './historical-workflows.js';
 import { approvalStatus } from './approval-status.js';
 import { fleetCatalog, startFleet, fleetDashboard, fleetStatus, fleetTick, acknowledgeFleet } from './fleet.js';
@@ -232,12 +232,21 @@ function approvalPayload(body) {
 }
 const resultValue=value=>({body:{result:{content:[{type:'text',text:JSON.stringify(value)}],isError:false}},http:200});
 const nativeInvoker=(env,origin='')=>(user,name,args,credential)=>call(env,user,name,args,origin,credential);
-async function call(env,user,name,input,origin,expectedCredential) {
+const planObservations=new Set(['core version','core check-update','plugin update --all --dry-run','theme update --all --dry-run']);
+const planInvoker=(env,origin)=>(user,name,args,credential)=>{
+  const planning=name==='cli_run'&&typeof credential==='string'&&typeof args?.site==='string'&&
+    args.confirm_write===false&&planObservations.has(args.command)&&Object.keys(args).length===3;
+  return call(env,user,name,args,origin,credential,planning);
+};
+async function call(env,user,name,input,origin,expectedCredential,planning=false) {
   if(name==='save_skill')return resultValue(await saveSkill(env,user,input));
   if(name==='audit_page')return resultValue(await auditPage(env,user,input));
   if(name==='request_upload')return resultValue(await requestUpload(env,user,input,nativeInvoker(env,origin)));
   if(name==='check_upload')return resultValue(await checkUpload(env,user,input,nativeInvoker(env,origin)));
-  if(name==='start_fleet_job')return resultValue(await startFleet(env,user,input,origin,nativeInvoker(env,origin)));
+  if(name==='start_fleet_job') {
+    const invoke=input?.confirm===true?nativeInvoker(env,origin):planInvoker(env,origin);
+    return resultValue(await startFleet(env,user,input,origin,invoke));
+  }
   if(name==='show_fleet_dashboard')return resultValue(await fleetDashboard(env,user,input,origin,nativeInvoker(env,origin)));
   if(name==='check_approval_status'||name==='show_approval_panel') {
     if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>k!=='op_id')||typeof input.op_id!=='string')throw new Denied('Supply an operation ID.');
@@ -273,10 +282,12 @@ async function call(env,user,name,input,origin,expectedCredential) {
   const def=tools.get(name);
   if(!def) throw new Denied('Tool is not exposed by this gateway.');
   if(!input||typeof input!=='object'||Array.isArray(input)) throw new Denied('Arguments must be an object.');
-  const {site:selector,...args}=input,site=await resolve(env,user,selector),write=def.annotations?.readOnlyHint!==true;
+  const {site:selector,...args}=input;
+  const initial=planning?await resolvePlanRead(env,user,selector):null;
+  const site=initial?initial.site:await resolve(env,user,selector),write=def.annotations?.readOnlyHint!==true;
   // Destination overrides are not accepted as envelope parameters or tool arguments.
   for(const k of Object.keys(args)) if(!Object.hasOwn(def.inputSchema.properties,k)) throw new Denied('Unknown tool argument: '+k);
-  const c=await connection(env,user,site),approval=args.approval_id; delete args.approval_id;
+  const c=initial?initial.connection(site):await connection(env,user,site),approval=args.approval_id; delete args.approval_id;
   if(expectedCredential!==undefined&&c.credential_id!==expectedCredential)throw new Denied('Connection changed before execution.',-32001);
   if(approval!==undefined) {
     if(!write) throw new Denied('Read tools do not accept approvals.');
@@ -284,8 +295,7 @@ async function call(env,user,name,input,origin,expectedCredential) {
   }
   const token=await accessToken(env,user,site,c);
   // Recheck revocation and enabled state immediately before forwarding.
-  await resolve(env,user,site.site_id);
-  const current=await connection(env,user,site);
+  const current=await recheckConnection(env,user,site,planning);
   if(current.credential_id!==c.credential_id) throw new Denied('Connection changed before execution.',-32001);
   const readObserved=Date.now();
   let result;

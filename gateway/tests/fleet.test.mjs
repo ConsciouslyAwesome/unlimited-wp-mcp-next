@@ -86,6 +86,20 @@ test('fleet catalog, inventory and two-phase plan preserve exact targets and do 
   assert.match((await rpc(env,'start_fleet_job',{plan_id:p2.plan_id,confirm:true})).error.message,/active fleet job/);
   assert.ok((await rpc(env,'start_fleet_job',{sites:[A.canonical_url],steps:[{kind:'command_list',commands:['post delete 1']}]})).error);
 });
+test('fleet planning rechecks site access after token refresh before reading offers',async()=>{
+  const env=await fixture(),calls=[];
+  env.DB.sql.prepare('UPDATE oauth_connections SET expires_at=0 WHERE user_id=? AND site_id=?').run(user,A.site_id);
+  globalThis.fetch=async url=>{
+    calls.push(String(url));
+    env.DB.sql.prepare('UPDATE sites SET enabled=0 WHERE user_id=? AND site_id=?').run(user,A.site_id);
+    return Response.json({access_token:'refreshed',refresh_token:'rotated',expires_in:3600});
+  };
+  const result=await rpc(env,'start_fleet_job',{sites:[A.canonical_url,B.canonical_url],steps:[{kind:'core_update'}]});
+  assert.equal(result.error.message,'This site is disabled.');
+  assert.equal(calls.length,1);
+  assert.ok(calls[0].startsWith(A.canonical_url+'/')&&calls[0].endsWith('/oauth/token'));
+  assert.equal(env.DB.sql.prepare('SELECT count(*) n FROM fleet_jobs').get().n,0);
+});
 test('background tick requests exact per-site approvals, halts failure only on that site, verifies installed versions',async()=>{
   const env=await fixture(),m=mock(),p=await create(env,[A.canonical_url,B.canonical_url],[{kind:'plugin_update'},{kind:'theme_update'},{kind:'core_update'}]);await confirm(env,p.plan_id);
   await tick(env);
