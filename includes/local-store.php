@@ -78,7 +78,7 @@ PRIMARY KEY  (id)
         global $wpdb;
         $days=max(1,min(365,(int)get_option('uwnext_retention_days',30)));
         $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->prefix}uwnext_events WHERE created < %d",time()-DAY_IN_SECONDS*$days));
-        foreach(array('approval','sql_session','code','access','refresh','spent_refresh') as $kind) {
+        foreach(array('approval','sql_session','code','access','refresh','spent_refresh','upload_session') as $kind) {
             foreach(self::records($kind) as $key=>$row) {
                 if(!isset($row['expires']) || $row['expires']>time()) { continue; }
                 if($kind==='approval') {

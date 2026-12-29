@@ -1,0 +1,21 @@
+name: Detached MySQL CTE acceptance
+on:
+  push:
+    branches: [codex/wpvibe-fork-completion]
+    paths:
+      - '.github/workflows/mysql-cte.yml'
+      - 'tests/mysql-cte/**'
+      - 'tests/mysql-detached-cte.php'
+      - 'unlimited-wp-mcp-next.php'
+      - 'includes/**/*.php'
+permissions:
+  contents: read
+jobs:
+  mysql-cte:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: bash tests/mysql-cte/run.sh

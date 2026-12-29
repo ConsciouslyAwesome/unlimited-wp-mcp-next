@@ -842,7 +842,7 @@ trait UWNext_CLI_Db {
 	}
 
 	/** The tokens of the statement's write-target clause (see sql_protected_tables_named). */
-	private function sql_write_target_zone( $tokens ) {
+	private function sql_write_target_zone( $tokens, &$cte_verb = null ) {
 		$first = '';
 		foreach ( $tokens as $t ) {
 			if ( 'w' === $t[0] ) {
@@ -868,6 +868,7 @@ trait UWNext_CLI_Db {
 						return array();
 					}
 					if ( in_array( $w, array( 'UPDATE', 'DELETE', 'INSERT', 'REPLACE' ), true ) ) {
+						$cte_verb = $w;
 						return $this->sql_write_target_zone( array_slice( $tokens, $idx ) );
 					}
 				}

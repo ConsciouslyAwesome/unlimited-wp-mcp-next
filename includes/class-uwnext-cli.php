@@ -39,7 +39,7 @@ require_once __DIR__ . '/cli/trait-uwnext-cli-misc.php';
 
 class UWNext_CLI {
     /** Local approval preview: classification only; never dispatch a command. */
-    public function uwnext_preview($command) {
+    public function uwnext_preview($command, $confirmed_detached_write = false) {
         $command=preg_replace('/^wp\s+/', '', trim($command));
         if(null!==$this->find_unquoted_shell_char($command,str_starts_with($command,'db query'))) { return new WP_Error('shell_chars','Disallowed command characters.'); }
         // Plugin security state and upstream credentials are inaccessible through generic CLI.
@@ -51,6 +51,18 @@ class UWNext_CLI {
         if(!current_user_can($resolved['meta']['cap'])) { return new WP_Error('capability_denied','Required WordPress capability missing.'); }
         $key=implode(' ',array_slice($this->get_positional($tokens),0,$resolved['key_length']));
         $preview=$this->classify_destructive($key,$resolved['meta'],$this->strip_blocked_flags($tokens),$resolved['key_length']);
+        // A CTE write needs the exact SQL snapshot used by run_approved.
+        // Keep ambiguous statements on the existing guarded path.
+        if ($confirmed_detached_write && $key === 'db query' && $preview === null && is_string($this->db_query_raw)
+            && $this->sql_verdict($this->db_query_raw) === array('read', 'WITH')
+            && !$this->sql_has_second_statement($this->db_query_raw)) {
+            $escaped_verb = $literal_verb = null;
+            $this->sql_write_target_zone($this->sql_identifier_tokens($this->db_query_raw, true), $escaped_verb);
+            $this->sql_write_target_zone($this->sql_identifier_tokens($this->db_query_raw, false), $literal_verb);
+            if (in_array($escaped_verb, array('UPDATE', 'DELETE'), true) && $escaped_verb === $literal_verb) {
+                $preview = $this->classify_db_query_write($this->db_query_raw, 'WITH');
+            }
+        }
         if(!empty($preview['refuse'])) {
             return is_wp_error($preview['refuse']) ? $preview['refuse'] : new WP_Error('protected_state',(string)($preview['refuse']['stderr']??'Command refused by the native security policy.'),array('status'=>403));
         }

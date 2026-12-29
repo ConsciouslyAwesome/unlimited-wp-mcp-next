@@ -76,3 +76,11 @@ test('resource implementation contains no vendor endpoints, embedded credentials
  for(const s of SKILLS)assert.equal(s.source,'Independently authored Unlimited workflow');
  assert.doesNotMatch(source,/fetch\([^)]*(?:skill|resource)/i);
 });
+
+test('CLI guidance reflects the guarded read-only and scoped approval behavior',()=>{
+ const guidance=loadSkill({name:'cli'}).guidance;
+ assert.match(guidance,/Guarded read-only SQL can run without browser\napproval when the native classifier and database guard permit it/);
+ assert.match(guidance,/existing eligible scope/);
+ assert.match(guidance,/Never retry an\nuncertain mutation or consumed approval automatically/);
+ assert.doesNotMatch(guidance,/Every\s+command, including SQL reads, needs local browser approval/);
+});

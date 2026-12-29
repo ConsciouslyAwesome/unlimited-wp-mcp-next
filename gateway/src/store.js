@@ -3,18 +3,41 @@ export const stmt=(env,sql,...args)=>env.DB.prepare(sql).bind(...args);
 export const first=(env,sql,...args)=>stmt(env,sql,...args).first();
 export const run=(env,sql,...args)=>stmt(env,sql,...args).run();
 export async function all(env,sql,...args) { return (await stmt(env,sql,...args).all()).results; }
-export async function resolve(env,user,selector) {
-  alias(selector);
-  const rows=await all(env,'SELECT DISTINCT s.* FROM sites s LEFT JOIN site_aliases a ON a.user_id=s.user_id AND a.site_id=s.site_id WHERE s.user_id=? AND (s.site_id=? OR a.alias=?)',user,selector,selector);
+const siteSelector='WHERE s.user_id=? AND (s.site_id=? OR a.alias=?)';
+const siteRegistry='FROM sites s LEFT JOIN site_aliases a ON a.user_id=s.user_id AND a.site_id=s.site_id';
+function checkedSite(rows) {
   if(rows.length!==1) throw new Denied('Unknown or ambiguous site. Use list_sites and supply site explicitly.');
   const s=rows[0]; if(s.enabled!==1) throw new Denied('This site is disabled.');
   endpoints(s); return s;
 }
+export async function resolve(env,user,selector) {
+  alias(selector);
+  return checkedSite(await all(env,`SELECT DISTINCT s.* ${siteRegistry} ${siteSelector}`,user,selector,selector));
+}
 export function credentialScope(user,site,credential_id) { return {user,site_id:site.site_id,canonical_url:site.canonical_url,credential_id}; }
-export async function connection(env,user,site) {
-  const c=await first(env,'SELECT * FROM oauth_connections WHERE user_id=? AND site_id=?',user,site.site_id);
+function checkedConnection(site,c) {
   if(!c || c.canonical_url!==site.canonical_url) throw new Denied('Connect this WordPress site from the gateway.',-32001);
   return c;
+}
+export async function connection(env,user,site) {
+  return checkedConnection(site,await first(env,'SELECT * FROM oauth_connections WHERE user_id=? AND site_id=?',user,site.site_id));
+}
+// Each planning lookup is a fresh snapshot. Keep ambiguous and disconnected sites
+// visible until the normal site, argument and connection checks run in order.
+export async function resolvePlanRead(env,user,selector) {
+  alias(selector);
+  const rows=await all(env,`SELECT DISTINCT s.site_id AS registered_id,s.canonical_url AS registered_url,s.enabled,c.*
+    ${siteRegistry} LEFT JOIN oauth_connections c ON c.user_id=s.user_id AND c.site_id=s.site_id
+    ${siteSelector}`,user,selector,selector);
+  const site=checkedSite(rows.map(r=>({site_id:r.registered_id,canonical_url:r.registered_url,enabled:r.enabled})));
+  const grant=rows[0];
+  return {site,connection:original=>checkedConnection(original,
+    site.site_id===selector && site.canonical_url===original.canonical_url && grant.site_id===original.site_id ? grant : null)};
+}
+export async function recheckConnection(env,user,site,planning) {
+  if(planning)return (await resolvePlanRead(env,user,site.site_id)).connection(site);
+  await resolve(env,user,site.site_id);
+  return connection(env,user,site);
 }
 export async function saveTokens(env,user,site,client_id,t,credential_id=crypto.randomUUID(),routing) {
   if(typeof t.access_token!=='string'||typeof t.refresh_token!=='string'||!t.access_token||!t.refresh_token) throw new Denied('OAuth token response is incomplete.',-32013);

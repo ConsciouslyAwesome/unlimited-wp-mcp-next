@@ -1906,6 +1906,22 @@ class UWNext_REST {
 		// mime — otherwise media_handle_sideload() rejects it as a bad file type.
 		$url_path      = wp_parse_url( $url, PHP_URL_PATH );
 		$filename      = $title ? sanitize_file_name( $title ) : basename( (string) $url_path );
+		return $this->finish_media_upload( $tmp, $filename, $title, $alt_text, $post_id );
+	}
+
+	/** Upload bytes selected by the logged-in user in the local WordPress browser. */
+	public function upload_local_media( $tmp, $filename ) {
+		if ( ! current_user_can( 'upload_files' ) || ! is_uploaded_file( $tmp ) || ! is_string( $filename ) || ! is_file( $tmp ) || filesize( $tmp ) < 1 || filesize( $tmp ) > min( 8 * MB_IN_BYTES, wp_max_upload_size() ) ) {
+			return new WP_Error( 'local_upload_refused', 'The selected file could not be accepted.', array( 'status' => 400 ) );
+		}
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		return $this->finish_media_upload( $tmp, sanitize_file_name( $filename ), '', '', 0 );
+	}
+
+	/** Preserve the same byte validation, SVG sanitization and sideload result. */
+	private function finish_media_upload( $tmp, $filename, $title, $alt_text, $post_id ) {
 		$detected_mime = wp_get_image_mime( $tmp );
 		if ( ! $detected_mime && function_exists( 'mime_content_type' ) ) {
 			$detected_mime = mime_content_type( $tmp );

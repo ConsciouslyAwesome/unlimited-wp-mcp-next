@@ -95,11 +95,48 @@ const privateRoutes=new Map([
   ['/create-classic-theme','create_classic_theme'],['/last-change','last_change'],
   ...Object.entries(baselinePaths).filter(([name])=>!['create_draft_theme','delete_draft_theme'].includes(name)).map(([name,path])=>[path,name]),
 ]);
+// Only classify the outer statement for routing. Native WordPress still
+// decides whether the command can run and binds approval to the original.
+function backgroundDatabaseWrite(command) {
+  const query=command.match(/^db\s+query\s+([\s\S]+)$/i);
+  if(!query) return false;
+  let sql=query[1].trim();
+  if(/^(?:DELETE|UPDATE|DROP|TRUNCATE|ALTER|INSERT|CREATE|RENAME|REPLACE)\b/i.test(sql.replace(/^['"]?\s*/,''))) return true;
+  if(sql[0]==='"'||sql[0]==="'") {
+    const wrapper=sql[0];
+    if(!sql.endsWith(wrapper)) return false;
+    sql=sql.slice(1,-1);
+    if(wrapper==='"') sql=sql.replace(/\\(["\\])/g,'$1');
+    else sql=sql.replaceAll("'\\''","'");
+  }
+  if(!/^\s*WITH\b/i.test(sql)) return false;
+  // Ignore identifiers, literals, comments and nested query bodies. Stop
+  // on the outer SELECT so its aliases and locking clauses cannot match.
+  const tokens=/\s+|\/\*[\s\S]*?\*\/|(?:--(?=\s)|#)[^\r\n]*|'(?:\\[\s\S]|''|[^'\\])*'|"(?:\\[\s\S]|""|[^"\\])*"|`(?:``|[^`])*`|[\w$]+|[\s\S]/g;
+  let depth=0;
+  for(const [token] of sql.matchAll(tokens)) {
+    if(token==='(') depth++;
+    else if(token===')') {
+      if(--depth<0) return false;
+    } else if(depth===0) {
+      if(/^SELECT$/i.test(token)||token===';') return false;
+      if(/^(?:UPDATE|DELETE)$/i.test(token)) return true;
+    }
+  }
+  return false;
+}
 /** Legacy aliases remain callable with `site`; compatibility names use the public site_url shape. */
 export function translate(name,input) {
   if(!catalog.has(name)||input&&Object.hasOwn(input,'site'))return null;
   const contract=catalog.get(name);validate(input,contract.inputSchema);
   const {site_url,...args}=input;let target=targets.get(name);
+  if(name==='run_wp_cli'&&args.confirm_write===true) {
+    // Keep the historical background handoff worker-controlled. WordPress
+    // still classifies and previews the exact command and requires approval.
+    const command=args.command.trim().replace(/^wp\s+/,'');
+    const search=/^search-replace\s+/.test(command)&&!/\s--dry-run\b/.test(command);
+    if(search||backgroundDatabaseWrite(command)) args.detach=true;
+  }
   if(name==='rest_api') {
     if(!args.path.startsWith('/')||args.path.startsWith('//')||args.path.includes('://')||args.path.includes('#')||/[\\\x00-\x20]/.test(args.path))throw new Denied('Use a relative WordPress REST path.');
     const url=new URL(args.path,'https://route.invalid');
